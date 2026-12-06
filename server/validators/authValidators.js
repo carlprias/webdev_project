@@ -4,7 +4,6 @@ const {
 const HttpError = require('../utils/httpError');
 
 const SEX_VALUES = ['male', 'female'];
-const GENDER_VALUES = ['man', 'woman', 'non_binary', 'other', 'prefer_not_to_say'];
 const OTP_PURPOSES = ['registration', 'login', 'password_reset'];
 
 const normalizePhone = (v) => (typeof v === 'string' ? v.replace(/[\s\-().]/g, '') : '');
@@ -28,11 +27,13 @@ function validateRegistration(body = {}, { requireDateOfBirth = false } = {}) {
     firstName: cleanText(body.firstName),
     lastName: cleanText(body.lastName),
     middleName: cleanText(body.middleName) || null,
-    address: cleanText(body.address),
+    province: cleanText(body.province),
+    barangay: cleanText(body.barangay),
+    address: [cleanText(body.barangay), cleanText(body.province)].filter(Boolean).join(', '),
     city: cleanText(body.city),
     contactNumber: normalizePhone(body.contactNumber),
     sex: typeof body.sex === 'string' ? body.sex.toLowerCase() : '',
-    gender: typeof body.gender === 'string' ? body.gender.toLowerCase() : '',
+    gender: typeof body.gender === 'string' && body.gender ? body.gender.toLowerCase() : null,
     email: normalizeEmail(body.email),
     age: Number(body.age),
     dateOfBirth: typeof body.dateOfBirth === 'string' ? body.dateOfBirth.trim() : '',
@@ -44,14 +45,16 @@ function validateRegistration(body = {}, { requireDateOfBirth = false } = {}) {
   if (!data.lastName) errors.lastName = 'Last name is required.';
   else if (data.lastName.length > 80 || !NAME_RE.test(data.lastName)) errors.lastName = 'Enter a valid last name.';
   if (data.middleName && (data.middleName.length > 80 || !NAME_RE.test(data.middleName))) errors.middleName = 'Enter a valid middle name or leave it blank.';
-  if (!data.address) errors.address = 'Complete address is required.';
-  else if (data.address.length > 255) errors.address = 'Address must be 255 characters or fewer.';
-  if (!data.city) errors.city = 'City is required.';
-  else if (data.city.length > 100) errors.city = 'City must be 100 characters or fewer.';
+  if (!data.province) errors.province = 'Province is required.';
+  else if (data.province.length > 100) errors.province = 'Province must be 100 characters or fewer.';
+  if (!data.barangay) errors.barangay = 'Barangay is required.';
+  else if (data.barangay.length > 100) errors.barangay = 'Barangay must be 100 characters or fewer.';
+  if (data.address.length > 255) errors.address = 'Address must be 255 characters or fewer.';
+  if (!data.city) errors.city = 'City/Municipality is required.';
+  else if (data.city.length > 100) errors.city = 'City/Municipality must be 100 characters or fewer.';
   if (!data.contactNumber) errors.contactNumber = 'Contact number is required.';
-  else if (!/^\+?[0-9]{7,15}$/.test(data.contactNumber)) errors.contactNumber = 'Enter a valid contact number, for example 09171234567 or +639171234567.';
+  else if (!/^\+?[0-9]{7,15}$/.test(data.contactNumber)) errors.contactNumber = 'Enter a valid contact number.';
   if (!SEX_VALUES.includes(data.sex)) errors.sex = 'Select your sex.';
-  if (!GENDER_VALUES.includes(data.gender)) errors.gender = 'Select your gender.';
   if (!data.email) errors.email = 'Email address is required.';
   else if (!isValidEmail(data.email)) errors.email = 'Enter a valid email address.';
   if (!data.dateOfBirth) {

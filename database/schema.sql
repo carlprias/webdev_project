@@ -21,7 +21,7 @@ CREATE TABLE users (
   city              VARCHAR(100) NOT NULL,
   contact_number    VARCHAR(20)  NOT NULL,
   sex               VARCHAR(10)  NOT NULL CHECK (sex IN ('male', 'female')),
-  gender            VARCHAR(30)  NOT NULL
+  gender            VARCHAR(30)
                     CHECK (gender IN ('man', 'woman', 'non_binary', 'other', 'prefer_not_to_say')),
   email             CITEXT       NOT NULL UNIQUE,
   age               SMALLINT     NOT NULL CHECK (age BETWEEN 15 AND 100),

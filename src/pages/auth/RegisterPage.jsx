@@ -6,21 +6,15 @@ import TextField from '../../components/forms/TextField';
 import PasswordField from '../../components/forms/PasswordField';
 import SelectField from '../../components/forms/SelectField';
 import { authService } from '../../services/authService';
+import { listBarangays, listCities, listProvinces } from '../../services/philippineLocationService';
 import { parseApiError } from '../../utils/errors';
 import { localToday, validateRegistration } from '../../utils/validation';
 
 const SEX_OPTIONS = [{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }];
-const GENDER_OPTIONS = [
-  { value: 'man', label: 'Man' },
-  { value: 'woman', label: 'Woman' },
-  { value: 'non_binary', label: 'Non-binary' },
-  { value: 'other', label: 'Other' },
-  { value: 'prefer_not_to_say', label: 'Prefer not to say' },
-];
 
 const INITIAL = {
-  firstName: '', middleName: '', lastName: '', address: '', city: '', contactNumber: '',
-  sex: '', gender: '', email: '', dateOfBirth: '', password: '', confirmPassword: '',
+  firstName: '', middleName: '', lastName: '', province: '', city: '', barangay: '', contactNumber: '',
+  sex: '', email: '', dateOfBirth: '', password: '', confirmPassword: '',
 };
 
 export default function RegisterPage() {
@@ -31,19 +25,95 @@ export default function RegisterPage() {
   const [pendingEmail, setPendingEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [closed, setClosed] = useState(false);
+  const [provinces, setProvinces] = useState([]);
+  const [cities, setCities] = useState([]);
+  const [barangays, setBarangays] = useState([]);
+  const [provinceCode, setProvinceCode] = useState('');
+  const [cityCode, setCityCode] = useState('');
+  const [barangayCode, setBarangayCode] = useState('');
+  const [provinceLoading, setProvinceLoading] = useState(true);
+  const [cityLoading, setCityLoading] = useState(false);
+  const [barangayLoading, setBarangayLoading] = useState(false);
+  const [locationError, setLocationError] = useState('');
+  const [locationRetry, setLocationRetry] = useState(0);
 
   useEffect(() => { authService.publicSettings().then((r) => setClosed(r.registrationEnabled === false)).catch(() => {}); }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setProvinceLoading(true);
+    setLocationError('');
+    listProvinces(controller.signal)
+      .then(setProvinces)
+      .catch((error) => { if (error.name !== 'AbortError') setLocationError('Location options could not be loaded. Check your connection and retry.'); })
+      .finally(() => { if (!controller.signal.aborted) setProvinceLoading(false); });
+    return () => controller.abort();
+  }, [locationRetry]);
+
+  const selectedProvince = provinces.find((item) => item.code === provinceCode);
+  useEffect(() => {
+    if (!selectedProvince) { setCities([]); return undefined; }
+    const controller = new AbortController();
+    setCityLoading(true);
+    setLocationError('');
+    listCities(selectedProvince, controller.signal)
+      .then(setCities)
+      .catch((error) => { if (error.name !== 'AbortError') setLocationError('Location options could not be loaded. Check your connection and retry.'); })
+      .finally(() => { if (!controller.signal.aborted) setCityLoading(false); });
+    return () => controller.abort();
+  }, [selectedProvince?.code, selectedProvince?.parentType, locationRetry]);
+
+  useEffect(() => {
+    if (!cityCode) { setBarangays([]); return undefined; }
+    const controller = new AbortController();
+    setBarangayLoading(true);
+    setLocationError('');
+    listBarangays(cityCode, controller.signal)
+      .then(setBarangays)
+      .catch((error) => { if (error.name !== 'AbortError') setLocationError('Location options could not be loaded. Check your connection and retry.'); })
+      .finally(() => { if (!controller.signal.aborted) setBarangayLoading(false); });
+    return () => controller.abort();
+  }, [cityCode, locationRetry]);
 
   const update = (field) => (e) => {
     setForm((f) => ({ ...f, [field]: e.target.value }));
     if (errors[field]) setErrors((er) => ({ ...er, [field]: undefined }));
   };
 
+  const selectProvince = (e) => {
+    const selected = provinces.find((item) => item.code === e.target.value);
+    setProvinceCode(selected?.code || '');
+    setCityCode('');
+    setBarangayCode('');
+    setCities([]);
+    setBarangays([]);
+    setLocationError('');
+    setForm((f) => ({ ...f, province: selected?.name || '', city: '', barangay: '' }));
+    setErrors((er) => ({ ...er, province: undefined, city: undefined, barangay: undefined }));
+  };
+
+  const selectCity = (e) => {
+    const selected = cities.find((item) => item.code === e.target.value);
+    setCityCode(selected?.code || '');
+    setBarangayCode('');
+    setBarangays([]);
+    setLocationError('');
+    setForm((f) => ({ ...f, city: selected?.name || '', barangay: '' }));
+    setErrors((er) => ({ ...er, city: undefined, barangay: undefined }));
+  };
+
+  const selectBarangay = (e) => {
+    const selected = barangays.find((item) => item.code === e.target.value);
+    setBarangayCode(selected?.code || '');
+    setForm((f) => ({ ...f, barangay: selected?.name || '' }));
+    if (errors.barangay) setErrors((er) => ({ ...er, barangay: undefined }));
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     setFormError('');
     setPendingEmail('');
-    const found = validateRegistration(form);
+    const found = validateRegistration(form, { requireGender: false });
     setErrors(found);
     if (Object.keys(found).length) {
       setFormError(found.dateOfBirth?.startsWith('Registration Unsuccessful.') ? found.dateOfBirth : 'Please correct the highlighted fields.');
@@ -77,16 +147,22 @@ export default function RegisterPage() {
       )}
       <form onSubmit={submit} noValidate hidden={closed}>
         <h2 className="form-section-title">Personal information</h2>
+        {locationError && (
+          <>
+            <Alert type="error">{locationError}</Alert>
+            <Button type="button" variant="secondary" small onClick={() => setLocationRetry((retry) => retry + 1)}>Retry location options</Button>
+          </>
+        )}
         <div className="form-grid">
           <TextField label="First name" autoComplete="given-name" value={form.firstName} onChange={update('firstName')} error={errors.firstName} />
+          <TextField label="Middle initial" optional autoComplete="additional-name" value={form.middleName} onChange={update('middleName')} error={errors.middleName} />
           <TextField label="Last name" autoComplete="family-name" value={form.lastName} onChange={update('lastName')} error={errors.lastName} />
-          <TextField label="Middle name" optional autoComplete="additional-name" value={form.middleName} onChange={update('middleName')} error={errors.middleName} />
           <TextField label="Date of birth" type="date" max={localToday()} autoComplete="bday" value={form.dateOfBirth} onChange={update('dateOfBirth')} error={errors.dateOfBirth} />
-          <SelectField label="Sex" options={SEX_OPTIONS} value={form.sex} onChange={update('sex')} error={errors.sex} />
-          <SelectField label="Gender" options={GENDER_OPTIONS} value={form.gender} onChange={update('gender')} error={errors.gender} />
-          <TextField className="span-2" label="Complete address" autoComplete="street-address" value={form.address} onChange={update('address')} error={errors.address} />
-          <TextField label="City" autoComplete="address-level2" value={form.city} onChange={update('city')} error={errors.city} />
-          <TextField label="Contact number" type="tel" autoComplete="tel" hint="For example 09171234567" value={form.contactNumber} onChange={update('contactNumber')} error={errors.contactNumber} />
+          <SelectField className="span-2" label="Sex" options={SEX_OPTIONS} value={form.sex} onChange={update('sex')} error={errors.sex} />
+          <SelectField label="Province" options={provinces.map(({ code, name }) => ({ value: code, label: name }))} value={provinceCode} onChange={selectProvince} error={errors.province} disabled={provinceLoading} />
+          <SelectField label="City/Municipality" options={cities.map(({ code, name }) => ({ value: code, label: name }))} value={cityCode} onChange={selectCity} error={errors.city} disabled={!provinceCode || cityLoading} placeholder={provinceCode ? 'Select…' : 'Select province first'} />
+          <SelectField label="Barangay" options={barangays.map(({ code, name }) => ({ value: code, label: name }))} value={barangayCode} onChange={selectBarangay} error={errors.barangay} disabled={!cityCode || barangayLoading} placeholder={cityCode ? 'Select…' : 'Select city/municipality first'} />
+          <TextField label="Contact number" type="tel" autoComplete="tel" placeholder="+63" value={form.contactNumber} onChange={update('contactNumber')} error={errors.contactNumber} />
         </div>
 
         <h2 className="form-section-title">Account information</h2>

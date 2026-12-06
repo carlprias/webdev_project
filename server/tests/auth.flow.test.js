@@ -42,8 +42,8 @@ async function api(path, { method = 'POST', body, cookies = '' } = {}) {
 const cookieJar = (setCookies) => setCookies.map((c) => c.split(';')[0]).join('; ');
 
 const regBody = (email) => ({
-  firstName: 'Maria', lastName: 'Santos', middleName: '', address: '12 Rizal St', city: 'Cagayan de Oro',
-  contactNumber: '0917 123 4567', sex: 'female', gender: 'woman', email, age: 20,
+  firstName: 'Maria', lastName: 'Santos', middleName: '', province: 'Misamis Oriental', city: 'Cagayan de Oro', barangay: 'Barangay 1',
+  contactNumber: '+639171234567', sex: 'female', email, age: 20,
   password: PASSWORD, confirmPassword: PASSWORD,
 });
 
@@ -79,6 +79,8 @@ test('register -> unverified login blocked -> verify OTP -> account active stude
   assert.equal(reg.status, 201);
   const row = (await query('SELECT role, email_verified, account_status FROM users WHERE email=$1', [studentEmail])).rows[0];
   assert.deepEqual(row, { role: 'student', email_verified: false, account_status: 'pending_verification' });
+  const profile = (await query('SELECT address, city, gender FROM users WHERE email=$1', [studentEmail])).rows[0];
+  assert.deepEqual(profile, { address: 'Barangay 1, Misamis Oriental', city: 'Cagayan de Oro', gender: null });
 
   const dup = await api('/auth/register', { body: regBody(studentEmail) });
   assert.equal(dup.status, 409);

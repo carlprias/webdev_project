@@ -21,19 +21,25 @@ const ageOnDate = (dateOfBirth, today = localToday()) => {
   return currentYear - year - (currentMonth < month || (currentMonth === month && currentDay < day) ? 1 : 0);
 };
 
-export function validateRegistration(f) {
+export function validateRegistration(f, { requireGender = true } = {}) {
   const e = {};
   if (!f.firstName.trim()) e.firstName = 'First name is required.';
   else if (!NAME_RE.test(f.firstName.trim())) e.firstName = 'Enter a valid first name.';
   if (!f.lastName.trim()) e.lastName = 'Last name is required.';
   else if (!NAME_RE.test(f.lastName.trim())) e.lastName = 'Enter a valid last name.';
   if (f.middleName.trim() && !NAME_RE.test(f.middleName.trim())) e.middleName = 'Enter a valid middle name or leave it blank.';
-  if (!f.address.trim()) e.address = 'Complete address is required.';
-  if (!f.city.trim()) e.city = 'City is required.';
+  if ('province' in f) {
+    if (!f.province.trim()) e.province = 'Province is required.';
+    else if (f.province.trim().length > 100) e.province = 'Province must be 100 characters or fewer.';
+    if (!f.barangay.trim()) e.barangay = 'Barangay is required.';
+    else if (f.barangay.trim().length > 100) e.barangay = 'Barangay must be 100 characters or fewer.';
+  } else if (!f.address.trim()) e.address = 'Complete address is required.';
+  if (!f.city.trim()) e.city = 'City/Municipality is required.';
+  else if (f.city.trim().length > 100) e.city = 'City/Municipality must be 100 characters or fewer.';
   if (!f.contactNumber.trim()) e.contactNumber = 'Contact number is required.';
-  else if (!/^\+?[0-9]{7,15}$/.test(phoneDigits(f.contactNumber))) e.contactNumber = 'Enter a valid number, for example 09171234567 or +639171234567.';
+  else if (!/^\+?[0-9]{7,15}$/.test(phoneDigits(f.contactNumber))) e.contactNumber = 'Enter a valid contact number.';
   if (!f.sex) e.sex = 'Select your sex.';
-  if (!f.gender) e.gender = 'Select your gender.';
+  if (requireGender && !f.gender) e.gender = 'Select your gender.';
   if (!f.email.trim()) e.email = 'Email address is required.';
   else if (!EMAIL_RE.test(f.email.trim())) e.email = 'Enter a valid email address.';
   if (!f.dateOfBirth) e.dateOfBirth = 'Date of birth is required.';
