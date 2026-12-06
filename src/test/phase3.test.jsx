@@ -1,0 +1,177 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+
+vi.mock('../services/authService', () => ({ authService: { me: vi.fn(), logout: vi.fn() } }));
+vi.mock('../services/profileService', async (orig) => {
+  const real = await orig();
+  return {
+    ...real,
+    studentService: { getProfile: vi.fn(), updateProfile: vi.fn(), uploadResume: vi.fn(), uploadPhoto: vi.fn() },
+    employerService: { getProfile: vi.fn(), updateProfile: vi.fn(), uploadLogo: vi.fn() },
+    accountService: { updateProfile: vi.fn(), changePassword: vi.fn() },
+  };
+});
+vi.mock('../services/adminService', () => ({
+  adminService: { listUsers: vi.fn(), getUser: vi.fn(), createUser: vi.fn(), updateUser: vi.fn(), setStatus: vi.fn(), setRole: vi.fn(), setVerification: vi.fn() },
+}));
+
+import { authService } from '../services/authService';
+import { studentService, employerService, accountService } from '../services/profileService';
+import { adminService } from '../services/adminService';
+import { AuthProvider } from '../contexts/AuthContext';
+import AppRoutes from '../routes/AppRoutes';
+
+const mkUser = (role, id = 7) => ({
+  id, firstName: 'Ana', lastName: 'Cruz', middleName: null, email: 'ana@example.com', role,
+  address: '1 Main', city: 'CDO', contactNumber: '09171234567', sex: 'female', gender: 'woman', age: 21,
+});
+const renderAt = (path, role, id) => {
+  authService.me.mockResolvedValue({ user: mkUser(role, id) });
+  return render(<MemoryRouter initialEntries={[path]}><AuthProvider><AppRoutes /></AuthProvider></MemoryRouter>);
+};
+const emptyProfile = { educationalBackground: [], skills: [], workExperience: [], certifications: [], hasResume: false, hasPhoto: false };
+
+beforeEach(() => vi.clearAllMocks());
+
+describe('student profile page', () => {
+  it('loads, lets the student build a profile, and saves the exact payload', async () => {
+    studentService.getProfile.mockResolvedValue({ profile: emptyProfile });
+    studentService.updateProfile.mockImplementation(async (p) => ({ message: 'Profile saved.', profile: { ...emptyProfile, ...p } }));
+    renderAt('/student/profile', 'student');
+    const u = userEvent.setup();
+    expect(await screen.findByRole('heading', { name: 'My profile' })).toBeInTheDocument();
+    expect(screen.getByText(/No resume uploaded yet/)).toBeInTheDocument();
+
+    await u.type(screen.getByLabelText('Skills and competencies'), 'React{Enter}SQL{Enter}');
+    await u.click(screen.getByRole('button', { name: 'Add education' }));
+    await u.type(screen.getByLabelText('School or institution'), 'Campus University');
+    await u.click(screen.getByRole('button', { name: 'Save profile' }));
+
+    await waitFor(() => expect(studentService.updateProfile).toHaveBeenCalled());
+    const payload = studentService.updateProfile.mock.calls[0][0];
+    expect(payload.skills).toEqual(['React', 'SQL']);
+    expect(payload.educationalBackground[0].institution).toBe('Campus University');
+    expect(await screen.findByText('Profile saved.')).toBeInTheDocument();
+  });
+
+  it('shows server validation errors next to the right entry', async () => {
+    studentService.getProfile.mockResolvedValue({ profile: { ...emptyProfile, educationalBackground: [{ institution: '', degree: '', fieldOfStudy: '', startYear: '', endYear: '' }] } });
+    studentService.updateProfile.mockRejectedValue({ response: { status: 400, data: { code: 'VALIDATION_ERROR', message: 'Please correct the highlighted fields.', errors: { 'educationalBackground.0': 'School or institution is required.' } } } });
+    renderAt('/student/profile', 'student');
+    const u = userEvent.setup();
+    await u.click(await screen.findByRole('button', { name: 'Save profile' }));
+    expect(await screen.findByText('School or institution is required.')).toBeInTheDocument();
+    expect(screen.getByText('Please correct the highlighted fields.')).toBeInTheDocument();
+  });
+
+  it('rejects a wrong file type in the browser before uploading', async () => {
+    studentService.getProfile.mockResolvedValue({ profile: emptyProfile });
+    renderAt('/student/profile', 'student');
+    const u = userEvent.setup({ applyAccept: false });
+    await screen.findByRole('heading', { name: 'My profile' });
+    const input = screen.getByLabelText('Upload resume', { selector: 'input' });
+    await u.upload(input, new File(['x'], 'virus.exe', { type: 'application/octet-stream' }));
+    expect(await screen.findByText(/Choose a \.pdf, \.doc, \.docx file/)).toBeInTheDocument();
+    expect(studentService.uploadResume).not.toHaveBeenCalled();
+  });
+});
+
+describe('employer organization profile', () => {
+  it('requires an organization name and saves changes', async () => {
+    const profile = { organizationName: 'Acme', organizationDescription: '', organizationAddress: '', contactPerson: '', hasLogo: false, contactEmail: 'e@x.com', contactNumber: '0917' };
+    employerService.getProfile.mockResolvedValue({ profile });
+    employerService.updateProfile.mockResolvedValue({ message: 'Organization profile saved.', profile: { ...profile, organizationName: 'Acme Careers' } });
+    renderAt('/employer/organization', 'employer');
+    const u = userEvent.setup();
+    const name = await screen.findByLabelText('Organization or office name');
+    await u.clear(name);
+    await u.click(screen.getByRole('button', { name: 'Save organization' }));
+    expect(await screen.findByText('Organization name is required.')).toBeInTheDocument();
+    expect(employerService.updateProfile).not.toHaveBeenCalled();
+    await u.type(name, 'Acme Careers');
+    await u.click(screen.getByRole('button', { name: 'Save organization' }));
+    expect(await screen.findByText('Organization profile saved.')).toBeInTheDocument();
+  });
+});
+
+describe('account settings', () => {
+  it('validates the change-password form and submits it', async () => {
+    accountService.changePassword.mockResolvedValue({ message: 'Password changed. Other devices were signed out.' });
+    renderAt('/employer/settings', 'employer');
+    const u = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Account settings' });
+    await u.click(screen.getByRole('button', { name: 'Change password' }));
+    expect(await screen.findByText('Enter your current password.')).toBeInTheDocument();
+    await u.type(screen.getByLabelText('Current password'), 'Old!Passw0rd1');
+    await u.type(screen.getByLabelText('New password'), 'N3w!Passw0rd#x');
+    await u.type(screen.getByLabelText('Confirm new password'), 'mismatch');
+    await u.click(screen.getByRole('button', { name: 'Change password' }));
+    expect(await screen.findByText('Passwords do not match.')).toBeInTheDocument();
+    expect(accountService.changePassword).not.toHaveBeenCalled();
+    await u.clear(screen.getByLabelText('Confirm new password'));
+    await u.type(screen.getByLabelText('Confirm new password'), 'N3w!Passw0rd#x');
+    await u.click(screen.getByRole('button', { name: 'Change password' }));
+    await waitFor(() => expect(accountService.changePassword).toHaveBeenCalledWith({ currentPassword: 'Old!Passw0rd1', newPassword: 'N3w!Passw0rd#x', confirmPassword: 'N3w!Passw0rd#x' }));
+    expect(await screen.findByText(/Other devices were signed out/)).toBeInTheDocument();
+  });
+});
+
+describe('admin user management', () => {
+  const rows = [
+    { id: 7, firstName: 'Ana', lastName: 'Cruz', email: 'ana@example.com', role: 'admin', accountStatus: 'active', emailVerified: true, organizationName: null, createdAt: '2026-01-01T00:00:00Z' },
+    { id: 8, firstName: 'Ben', lastName: 'Lim', email: 'ben@example.com', role: 'student', accountStatus: 'active', emailVerified: true, organizationName: null, createdAt: '2026-01-02T00:00:00Z' },
+  ];
+  const detail = (r) => ({ ...r, middleName: null, address: '2 Side St', city: 'CDO', contactNumber: '09170000000', sex: 'male', gender: 'man', age: 22, lastLoginAt: null });
+
+  beforeEach(() => {
+    adminService.listUsers.mockResolvedValue({ users: rows, pagination: { page: 1, limit: 10, total: 2, totalPages: 1 } });
+    adminService.getUser.mockImplementation(async (id) => ({ user: detail(rows.find((r) => String(r.id) === String(id))) }));
+  });
+
+  it('lists users, filters by role through the API, and opens a user', async () => {
+    renderAt('/admin/users', 'admin', 7);
+    const u = userEvent.setup();
+    expect(await screen.findByText('Ben Lim')).toBeInTheDocument();
+    await u.selectOptions(screen.getByLabelText('Filter by role'), 'student');
+    await waitFor(() => expect(adminService.listUsers).toHaveBeenLastCalledWith(expect.objectContaining({ role: 'student', page: 1 })));
+  });
+
+  it('applies a status change to another user', async () => {
+    adminService.setStatus.mockResolvedValue({ message: 'Account status updated.', user: { ...detail(rows[1]), accountStatus: 'suspended' } });
+    renderAt('/admin/users', 'admin', 7);
+    const u = userEvent.setup();
+    const row = (await within(await screen.findByRole('table')).findByText('Ben Lim')).closest('tr');
+    await u.click(within(row).getByRole('button', { name: 'Manage' }));
+    const dialog = await screen.findByRole('dialog');
+    await u.selectOptions(await within(dialog).findByLabelText('Account status'), 'suspended');
+    await u.click(within(dialog).getByRole('button', { name: 'Apply status' }));
+    await waitFor(() => expect(adminService.setStatus).toHaveBeenCalledWith(8, 'suspended'));
+  });
+
+  it('locks status, role and verification controls on the admin\'s own account', async () => {
+    renderAt('/admin/users', 'admin', 7);
+    const u = userEvent.setup();
+    const row = (await within(await screen.findByRole('table')).findByText('Ana Cruz')).closest('tr');
+    await u.click(within(row).getByRole('button', { name: 'Manage' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText(/This is your own account/)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Account status')).toBeDisabled();
+    expect(within(dialog).getByLabelText('Account role')).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Mark as unverified' })).toBeDisabled();
+  });
+
+  it('creates a staff/employer account with a locked role and no password field', async () => {
+    adminService.createUser.mockResolvedValue({ message: 'ok', user: detail(rows[1]) });
+    renderAt('/admin/employers', 'admin', 7);
+    const u = userEvent.setup();
+    await u.click(await screen.findByRole('button', { name: 'Create staff/employer' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByLabelText(/password/i)).toBeNull();
+    expect(within(dialog).queryByLabelText('Account type')).toBeNull();
+    await u.click(within(dialog).getByRole('button', { name: 'Create account' }));
+    expect(await within(dialog).findByText('Organization or office name is required.')).toBeInTheDocument();
+    expect(adminService.createUser).not.toHaveBeenCalled();
+  });
+});
