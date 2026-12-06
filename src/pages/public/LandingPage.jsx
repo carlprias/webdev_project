@@ -4,7 +4,6 @@ import Alert from '../../components/common/Alert';
 import Button from '../../components/common/Button';
 import Icon from '../../components/common/Icon';
 import { JobCardSkeletons } from '../../components/common/Spinner';
-import ApplicationDemo from '../../components/jobs/ApplicationDemo';
 import JobCard from '../../components/jobs/JobCard';
 import useSlashFocus from '../../hooks/useSlashFocus';
 import { useAuth } from '../../contexts/AuthContext';
@@ -81,7 +80,8 @@ export default function LandingPage() {
     <>
       <section className="lp-hero" aria-labelledby="hero-heading">
         <div className="container lp-hero-inner">
-          <div>
+          <div className="lp-hero-copy">
+            <p className="lp-eyebrow">Campus opportunities</p>
             <h1 id="hero-heading">Find the internship or job that starts your career.</h1>
             <p className="lead">Partner companies and campus offices post openings. Students apply and follow every step of the decision, all in one portal.</p>
 
@@ -129,8 +129,6 @@ export default function LandingPage() {
               )}
             </div>
           </div>
-
-          <ApplicationDemo />
         </div>
       </section>
 
