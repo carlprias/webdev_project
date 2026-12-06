@@ -1,4 +1,4 @@
-/* Phase 10: public organization pages. Only active employers are shown; contact email and phone are never exposed. */
+/* Public organization pages show only active employers and never expose contact email or phone. */
 const { query } = require('../config/db');
 const HttpError = require('../utils/httpError');
 const { parsePagination, likePattern, pageMeta } = require('../utils/pagination');

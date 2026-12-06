@@ -13,7 +13,6 @@ export const adminService = {
   employerApplications: (status = 'pending') => data(api.get('/admin/employer-applications', { params: { status } })),
   reviewEmployerApplication: (id, decision, note = '') => data(api.patch(`/admin/employer-applications/${id}`, { decision, note })),
 
-  // Phase 9: monitoring
   dashboard: () => data(api.get('/admin/dashboard')),
   listJobs: (params) => data(api.get('/admin/jobs', { params })),
   getJob: (id) => data(api.get(`/admin/jobs/${id}`)),

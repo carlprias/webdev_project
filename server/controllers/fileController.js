@@ -8,7 +8,7 @@ const parseId = (v) => {
   if (!/^\d{1,18}$/.test(v)) throw new HttpError(404, 'File not found.', 'NOT_FOUND');
   return v;
 };
-// A student's own files, or an administrator. Employer access to applicants' files is added with application ownership checks in Phase 7.
+// Students and administrators use these routes; employers access applicant files through application ownership checks.
 const ownerOrAdmin = (req, id) => {
   if (req.user.role !== 'admin' && String(req.user.id) !== String(id)) throw new HttpError(403, 'You do not have permission to view this file.', 'FORBIDDEN');
 };

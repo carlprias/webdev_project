@@ -1,4 +1,4 @@
-/* Phase 8: notifications API, emails, deadline reminders, automatic and admin closing, and mail-failure tolerance. */
+/* Notifications API, emails, deadline reminders, automatic and admin closing, and mail-failure tolerance. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');

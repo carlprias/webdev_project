@@ -1,4 +1,4 @@
-/* Phase 11: employer and administrator analytics, and CSV exports. Employer numbers are checked exactly against seeded data. */
+/* Employer and administrator analytics, and CSV exports. Employer numbers are checked exactly against seeded data. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { pool } = require('../config/db');

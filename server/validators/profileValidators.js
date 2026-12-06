@@ -8,7 +8,6 @@ const isoDate = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) &
 function validateStudentProfile(body = {}) {
   const errors = {};
 
-  // skills
   let skills = [];
   if (!Array.isArray(body.skills)) errors.skills = 'Skills must be a list.';
   else {

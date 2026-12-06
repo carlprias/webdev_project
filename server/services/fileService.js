@@ -11,7 +11,7 @@ const KINDS = {
   resume: { dir: 'resumes', maxBytes: 5 * MB, exts: ['.pdf', '.doc', '.docx'], label: 'PDF, DOC or DOCX' },
   photo: { dir: 'photos', maxBytes: 2 * MB, exts: ['.jpg', '.jpeg', '.png', '.webp'], label: 'JPG, PNG or WebP' },
   logo: { dir: 'logos', maxBytes: 2 * MB, exts: ['.jpg', '.jpeg', '.png', '.webp'], label: 'JPG, PNG or WebP' },
-  // A student's reusable document library (Phase 10). Same rules as application documents.
+  // A student's reusable document library follows the same rules as application documents.
   library: { dir: 'documents', maxBytes: 5 * MB, exts: ['.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png'], label: 'PDF, DOC, DOCX, JPG or PNG' },
   application: { dir: 'applications', maxBytes: 5 * MB, exts: ['.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png'], label: 'PDF, DOC, DOCX, JPG or PNG' },
 };

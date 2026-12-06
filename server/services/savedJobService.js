@@ -1,4 +1,4 @@
-/* Phase 10: a student's saved ("bookmarked") opportunities. */
+/* A student's saved ("bookmarked") opportunities. */
 const { query } = require('../config/db');
 const HttpError = require('../utils/httpError');
 const { parsePagination, pageMeta } = require('../utils/pagination');

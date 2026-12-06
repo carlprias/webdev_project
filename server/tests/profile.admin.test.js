@@ -1,4 +1,4 @@
-/* Phase 3: profiles, uploads, file access control, account settings, and admin user management. */
+/* Profiles, uploads, file access control, account settings, and admin user management. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

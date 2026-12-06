@@ -15,7 +15,6 @@ export const studentService = {
   deleteResume: () => data(api.delete('/students/resume')),
   uploadPhoto: (file) => upload('/students/photo', file),
 
-  // Phase 10: saved opportunities and the document library
   listSaved: (params) => data(api.get('/students/saved', { params })),
   saveJob: (jobId) => data(api.put(`/students/saved/${jobId}`)),
   unsaveJob: (jobId) => data(api.delete(`/students/saved/${jobId}`)),

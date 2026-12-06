@@ -1,4 +1,4 @@
-/* Phase 9: admin dashboard, postings oversight and soft removal, application monitoring, status changes, activity log. */
+/* Admin dashboard, postings oversight and soft removal, application monitoring, status changes, activity log. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { pool } = require('../config/db');

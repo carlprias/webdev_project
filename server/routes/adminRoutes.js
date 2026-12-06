@@ -15,8 +15,6 @@ router.patch('/users/:id/verification', c.setVerification);
 router.get('/employer-applications', employerApplications.list);
 router.patch('/employer-applications/:id', employerApplications.review);
 
-
-// Phase 9: monitoring and oversight
 router.get('/dashboard', a.dashboard);
 router.get('/jobs', a.listJobs);
 router.get('/jobs/:id', a.getJob);

@@ -3,7 +3,6 @@ const c = require('../controllers/jobController');
 const p = require('../controllers/postingController');
 const { authenticate, authorize, optionalAuth } = require('../middleware/auth');
 
-// Public browsing
 router.get('/', optionalAuth, c.list);
 router.get('/:id', optionalAuth, c.get);
 

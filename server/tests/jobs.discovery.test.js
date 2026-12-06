@@ -1,4 +1,4 @@
-/* Phase 4: public job discovery, filters, sorting, pagination, details, student dashboard, recommendations. */
+/* Public job discovery, filters, sorting, pagination, details, student dashboard, recommendations. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { pool } = require('../config/db');

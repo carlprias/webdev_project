@@ -27,7 +27,6 @@ exports.uploadPhoto = asyncHandler(async (req, res) => {
 
 exports.dashboard = asyncHandler(async (req, res) => res.json(await dashboard.getDashboard(req.user.id)));
 
-// ---- Phase 10: saved opportunities and the document library ----
 const saved = require('../services/savedJobService');
 const library = require('../services/studentDocumentService');
 const files = require('../services/fileService');

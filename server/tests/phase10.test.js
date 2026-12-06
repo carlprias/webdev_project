@@ -1,4 +1,4 @@
-/* Phase 10: saved opportunities, the student document library (and attaching it to applications), public organization pages. */
+/* Saved opportunities, the student document library (and attaching it to applications), public organization pages. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

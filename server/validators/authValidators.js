@@ -130,7 +130,7 @@ module.exports = {
   validateRegistration, validateLogin, validateEmailOtp, validateResend, validateForgotPassword, validateResetPassword,
 };
 
-// ---- Phase 3: account settings and administration ----
+// Account settings and administration.
 const { passwordProblems: _pp } = require('./common');
 
 function validatePersonalInfo(body = {}) {

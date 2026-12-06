@@ -1,4 +1,4 @@
-/* Phase 11: analytics for employers (their own postings only) and administrators (whole system). */
+/* Analytics for employers (their own postings only) and administrators (whole system). */
 const { query } = require('../config/db');
 const HttpError = require('../utils/httpError');
 

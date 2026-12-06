@@ -14,7 +14,6 @@ router.post('/resume', uploadSingle('resume'), c.uploadResume);
 router.delete('/resume', c.deleteResume);
 router.post('/photo', uploadSingle('photo'), c.uploadPhoto);
 
-// Phase 10
 router.get('/saved', c.listSaved);
 router.put('/saved/:jobId', c.saveJob);
 router.delete('/saved/:jobId', c.unsaveJob);

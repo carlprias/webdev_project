@@ -1,4 +1,4 @@
-/* Phase 10: a student's reusable document library (certificates, endorsement letters, transcripts, ...). */
+/* A student's reusable document library (certificates, endorsement letters, transcripts, ...). */
 const { query } = require('../config/db');
 const HttpError = require('../utils/httpError');
 const files = require('./fileService');

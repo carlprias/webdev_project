@@ -1,4 +1,4 @@
-/* Phase 5: posting management for employers, ownership isolation, status rules, dashboard and auto-close. */
+/* Posting management for employers, ownership isolation, status rules, dashboard and auto-close. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { pool } = require('../config/db');

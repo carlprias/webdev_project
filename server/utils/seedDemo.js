@@ -1,6 +1,6 @@
 /*
- * DEVELOPMENT ONLY. Adds demo employers and postings so the browse and dashboard screens have data
- * before the posting-management screens (Phase 5) are used. Refuses to run in production.
+ * DEVELOPMENT ONLY. Adds demo employers and postings so the browse and dashboard screens have data.
+ * Refuses to run in production.
  *   npm run seed:demo             add demo data (safe to run again)
  *   npm run seed:demo -- --remove delete everything this script created
  * Demo employer accounts have no usable password; real accounts are created by an administrator.

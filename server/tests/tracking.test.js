@@ -1,4 +1,4 @@
-/* Phase 7: application tracking for students, applicant management for employers, status changes and history. */
+/* Application tracking for students, applicant management for employers, status changes and history. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { pool } = require('../config/db');
