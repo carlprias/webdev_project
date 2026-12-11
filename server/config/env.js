@@ -13,6 +13,15 @@ const int = (name, fallback) => {
   return n;
 };
 
+const bool = (name, fallback = false) => {
+  const v = process.env[name];
+  if (v === undefined || v === '') return fallback;
+  if (!['true', 'false'].includes(v.toLowerCase())) {
+    throw new Error(`Environment variable ${name} must be true or false.`);
+  }
+  return v.toLowerCase() === 'true';
+};
+
 const required = (name, minLength = 1) => {
   const v = process.env[name];
   if (!v || v.length < minLength) {
@@ -46,10 +55,10 @@ const config = {
   smtp: {
     host: process.env.SMTP_HOST || '',
     port: int('SMTP_PORT', 587),
-    secure: process.env.SMTP_SECURE === 'true',
+    secure: bool('SMTP_SECURE', false),
     user: process.env.SMTP_USER || '',
     pass: process.env.SMTP_PASS || '',
-    from: process.env.EMAIL_FROM || 'Campus Portal <no-reply@example.com>',
+    from: process.env.EMAIL_FROM || process.env.SMTP_USER || 'Campus Internship and Job Portal',
   },
 };
 
