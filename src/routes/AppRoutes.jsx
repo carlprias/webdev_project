@@ -9,10 +9,8 @@ import AboutPage from '../pages/public/AboutPage';
 import NotFoundPage from '../pages/public/NotFoundPage';
 import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
-import VerifyEmailPage from '../pages/auth/VerifyEmailPage';
 import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage';
 import ResetPasswordPage from '../pages/auth/ResetPasswordPage';
-import StudentDashboard from '../pages/student/StudentDashboard';
 import EmployerDashboard from '../pages/employer/EmployerDashboard';
 import AdminDashboard from '../pages/admin/AdminDashboard';
 import StudentProfilePage from '../pages/student/ProfilePage';
@@ -76,7 +74,6 @@ export default function AppRoutes() {
         <Route element={<PublicOnlyRoute />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
         </Route>
@@ -84,7 +81,7 @@ export default function AppRoutes() {
 
       <Route element={<ProtectedRoute roles={[ROLES.STUDENT]} />}>
         <Route element={<DashboardLayout />}>
-          <Route path="/student/dashboard" element={<StudentDashboard />} />
+          <Route path="/student/dashboard" element={<Navigate to="/student/opportunities" replace />} />
           <Route path="/student/opportunities" element={<StudentBrowsePage />} />
           <Route path="/student/opportunities/:id" element={<StudentOpportunityPage />} />
           <Route path="/student/opportunities/:id/apply" element={<ApplyPage />} />

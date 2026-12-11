@@ -3,12 +3,22 @@ import axios from 'axios';
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
   withCredentials: true,
-  headers: { 'Content-Type': 'application/json' },
+});
+
+api.interceptors.request.use((config) => {
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    if (config.headers) {
+      config.headers.delete?.('Content-Type');
+      delete config.headers['Content-Type'];
+      delete config.headers['content-type'];
+    }
+  }
+  return config;
 });
 
 // Silent session refresh: when the short-lived access cookie expires, rotate it once and retry.
 let refreshing = null;
-const NO_REFRESH = ['/auth/login', '/auth/verify-login-otp', '/auth/refresh', '/auth/logout', '/auth/register'];
+const NO_REFRESH = ['/auth/login', '/auth/refresh', '/auth/logout', '/auth/register'];
 
 api.interceptors.response.use(
   (res) => res,

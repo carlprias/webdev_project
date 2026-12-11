@@ -4,7 +4,7 @@
  *   npm run seed:accounts -- --remove delete them
  * Refuses to run when NODE_ENV=production.
  * The users table requires unique emails, so each account uses a Gmail "+tag" address. Gmail delivers all of
- * them to muammartiblani28@gmail.com, so every login OTP lands in that one inbox.
+ * them with password-only sign-in.
  *
  *   Admin     muammartiblani28+admin@gmail.com      Admin@12345
  *   Employer  muammartiblani28+employer@gmail.com   Employer@12345

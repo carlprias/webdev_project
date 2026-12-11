@@ -17,8 +17,7 @@ const DEADLINES = [{ value: '', label: 'Any deadline' }, { value: '7', label: 'C
 export default function AdminPostingsPage() {
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get('q') || '');
-  const [company, setCompany] = useState(params.get('company') || '');
-  const dSearch = useDebounce(search); const dCompany = useDebounce(company);
+  const dSearch = useDebounce(search);
   const get = (k) => params.get(k) || '';
   const page = Math.max(1, parseInt(params.get('page'), 10) || 1);
   const [data, setData] = useState(null);
@@ -34,7 +33,6 @@ export default function AdminPostingsPage() {
   }, [params, setParams]);
 
   useEffect(() => { if (dSearch !== get('q')) setParam({ q: dSearch }); }, [dSearch]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (dCompany !== get('company')) setParam({ company: dCompany }); }, [dCompany]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const qs = params.toString();
   const load = useCallback(async () => {
@@ -55,11 +53,7 @@ export default function AdminPostingsPage() {
       <div className="toolbar" role="search">
         <div className="field toolbar-search">
           <label htmlFor="ap-search" className="sr-only">Search postings by title</label>
-          <input id="ap-search" className="input" type="search" placeholder="Search by title" value={search} onChange={(e) => setSearch(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="ap-company" className="sr-only">Filter by company</label>
-          <input id="ap-company" className="input" type="search" placeholder="Company or office" value={company} onChange={(e) => setCompany(e.target.value)} />
+          <input id="ap-search" className="input" type="search" placeholder="Search by title or company" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <div className="field">
           <label htmlFor="ap-type" className="sr-only">Filter by category</label>

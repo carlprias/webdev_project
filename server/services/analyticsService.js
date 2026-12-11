@@ -164,8 +164,8 @@ async function employerApplicantsExport(employerId, q = {}) {
 
 const ADMIN_REPORTS = {
   users: {
-    headers: ['ID', 'First name', 'Last name', 'Email', 'Role', 'Status', 'Email verified', 'Organization', 'Joined', 'Last sign-in'],
-    sql: `SELECT u.id, u.first_name, u.last_name, u.email, u.role, u.account_status, u.email_verified, ep.organization_name, u.created_at, u.last_login_at
+    headers: ['ID', 'First name', 'Last name', 'Email', 'Role', 'Status', 'Organization', 'Joined', 'Last sign-in'],
+    sql: `SELECT u.id, u.first_name, u.last_name, u.email, u.role, u.account_status, ep.organization_name, u.created_at, u.last_login_at
             FROM users u LEFT JOIN employer_profiles ep ON ep.user_id = u.id`,
     dateColumn: 'u.created_at', order: 'u.id',
   },

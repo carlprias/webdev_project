@@ -19,7 +19,7 @@ export default function EmployerPublicLayout() {
             <Link to={postJobPath}>Post a Job</Link>
             <a href="/for-employers#how-it-works">How It Works</a>
             <NavLink to="/about">About Us</NavLink>
-            {user ? <Link className="btn btn-secondary btn-sm" to={hasEmployerAccess ? '/employer/dashboard' : '/student/dashboard'}>Dashboard</Link> : <Link to="/login">Login</Link>}
+            {user ? <Link className="btn btn-secondary btn-sm" to={hasEmployerAccess ? '/employer/dashboard' : '/student/opportunities'}>{hasEmployerAccess ? 'Dashboard' : 'Browse opportunities'}</Link> : <Link to="/login">Login</Link>}
             <Link className="btn btn-primary btn-sm" to={applyPath}>Register as Employer</Link>
           </nav>
         </div>

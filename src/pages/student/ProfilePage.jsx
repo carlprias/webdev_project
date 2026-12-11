@@ -46,6 +46,7 @@ export default function StudentProfilePage() {
   const [reviewResume, setReviewResume] = useState(false);
   const [confirmResumeDelete, setConfirmResumeDelete] = useState(false);
   const [deletingResume, setDeletingResume] = useState(false);
+  const [confirmProfileSave, setConfirmProfileSave] = useState(false);
 
   useEffect(() => {
     studentService.getProfile().then((r) => setProfile(r.profile)).catch((e) => setLoadError(parseApiError(e).message));
@@ -68,8 +69,9 @@ export default function StudentProfilePage() {
     finally { setDeletingResume(false); }
   };
 
-  const save = async (e) => {
-    e.preventDefault();
+  const save = async (e, confirmed = false) => {
+    e?.preventDefault();
+    if (!confirmed) { setConfirmProfileSave(true); return; }
     setSaving(true);
     setFormError('');
     setSaved('');
@@ -89,6 +91,7 @@ export default function StudentProfilePage() {
       setErrors(parsed.fieldErrors);
     } finally {
       setSaving(false);
+      setConfirmProfileSave(false);
     }
   };
 
@@ -179,6 +182,11 @@ export default function StudentProfilePage() {
         </section>
       </form>
       {reviewResume && <FileReviewModal title="Review current resume" url={fileUrls.resume(user.id, true)} fileName={`resume.${profile.resumeExtension || ''}`} onClose={() => setReviewResume(false)} />}
+      {confirmProfileSave && (
+        <ConfirmDialog title="Save profile" confirmLabel="Save profile" busy={saving} onCancel={() => setConfirmProfileSave(false)} onConfirm={() => save(null, true)}>
+          <p>Save the changes to your profile?</p>
+        </ConfirmDialog>
+      )}
       {confirmResumeDelete && <ConfirmDialog title="Delete your resume?" danger confirmLabel="Delete resume" busy={deletingResume} onConfirm={deleteResume} onCancel={() => setConfirmResumeDelete(false)}>
         <p>This removes the resume from your profile. You can upload another one later.</p>
       </ConfirmDialog>}

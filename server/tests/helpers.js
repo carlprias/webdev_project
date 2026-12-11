@@ -1,4 +1,4 @@
-/* Shared helpers: spawn the API on a test port, call it, read OTPs from its dev-mode email output. */
+/* Shared helpers: spawn the API on a test port, call it, read password-reset codes from dev-mode email output. */
 const { spawn } = require('node:child_process');
 require('dotenv').config();
 const { query } = require('../config/db');
@@ -24,8 +24,6 @@ async function startServer(port, extraEnv = {}) {
   for (let i = 0; i < 60 && !log.includes('API listening'); i++) await sleep(100);
 
   const base = `http://localhost:${port}/api`;
-  const lastLogin = new Map();
-
   async function api(path, { method = 'POST', body, form, cookies = '' } = {}) {
     const headers = cookies ? { Cookie: cookies } : {};
     if (body) headers['Content-Type'] = 'application/json';
@@ -47,14 +45,9 @@ async function startServer(port, extraEnv = {}) {
   };
 
   async function loginAs(email, password = PASSWORD) {
-    const prev = lastLogin.get(email);
-    if (prev) await sleep(Math.max(0, 1200 - (Date.now() - prev)));
-    const r1 = await api('/auth/login', { body: { email, password } });
-    if (r1.status !== 200) throw new Error(`login failed ${r1.status} ${JSON.stringify(r1.json)}`);
-    const r2 = await api('/auth/verify-login-otp', { body: { email, otp: await lastOtp(email) } });
-    lastLogin.set(email, Date.now());
-    if (r2.status !== 200) throw new Error(`otp failed ${r2.status} ${JSON.stringify(r2.json)}`);
-    return r2.setCookies.map((c) => c.split(';')[0]).join('; ');
+    const result = await api('/auth/login', { body: { email, password } });
+    if (result.status !== 200) throw new Error(`login failed ${result.status} ${JSON.stringify(result.json)}`);
+    return result.setCookies.map((c) => c.split(';')[0]).join('; ');
   }
 
   return { api, lastOtp, loginAs, getLog: () => log, stop: () => proc.kill() };

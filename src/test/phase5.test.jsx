@@ -7,6 +7,10 @@ vi.mock('../services/authService', () => ({ authService: { me: vi.fn(), logout: 
 vi.mock('../services/postingService', () => ({
   postingService: { dashboard: vi.fn(), list: vi.fn(), get: vi.fn(), create: vi.fn(), update: vi.fn(), setStatus: vi.fn(), remove: vi.fn() },
 }));
+vi.mock('../services/philippineLocationService', () => ({
+  listProvinces: vi.fn().mockResolvedValue([{ code: 'P1', name: 'Test Province', parentType: 'province' }]),
+  listCities: vi.fn().mockResolvedValue([{ code: 'C1', name: 'Test City' }]),
+}));
 
 import { authService } from '../services/authService';
 import { postingService } from '../services/postingService';
@@ -38,6 +42,7 @@ describe('posting form (create)', () => {
     await u.type(await screen.findByLabelText('Job or internship title'), 'Library Helper');
     await u.selectOptions(screen.getByLabelText('Category'), 'job');
     await u.click(screen.getByRole('button', { name: 'Save as draft' }));
+    await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(postingService.create).toHaveBeenCalled());
     expect(postingService.create.mock.calls[0][0]).toMatchObject({ title: 'Library Helper', opportunityType: 'job', publish: false });
     expect(await screen.findByText(/Draft saved/)).toBeInTheDocument();
@@ -78,7 +83,9 @@ describe('posting form (create)', () => {
     await u.type(await screen.findByLabelText('Job or internship title'), 'Data Analyst');
     await u.selectOptions(screen.getByLabelText('Category'), 'job');
     await u.selectOptions(screen.getByLabelText('Employment type'), 'full_time');
-    await u.type(screen.getByLabelText('Work location'), 'Remote');
+    await u.selectOptions(await screen.findByLabelText('Province'), 'P1');
+    await u.selectOptions(await screen.findByLabelText('City/Municipality'), 'C1');
+    await u.type(screen.getByLabelText('Building/Unit, Street or other details'), 'Remote office');
     await u.selectOptions(screen.getByLabelText(/Work arrangement/), 'remote');
     await u.type(screen.getByLabelText('About this opportunity'), 'Analyze data');
     await u.type(screen.getByLabelText('Responsibilities'), 'Reports');
@@ -87,9 +94,10 @@ describe('posting form (create)', () => {
     await u.type(screen.getByLabelText('Required skills'), 'SQL{Enter}Excel{Enter}');
     await u.type(screen.getByLabelText('Application deadline'), iso(20));
     await u.click(screen.getByRole('button', { name: 'Publish posting' }));
+    await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Publish' }));
     await waitFor(() => expect(postingService.create).toHaveBeenCalled());
     expect(postingService.create.mock.calls[0][0]).toMatchObject({
-      title: 'Data Analyst', opportunityType: 'job', employmentType: 'full_time', workArrangement: 'remote', workLocation: 'Remote',
+      title: 'Data Analyst', opportunityType: 'job', employmentType: 'full_time', workArrangement: 'remote', workLocation: 'Remote office, Test City, Test Province',
       requiredSkills: ['SQL', 'Excel'], deadline: iso(20), availablePositions: null, publish: true,
     });
     expect(await screen.findByText(/Posting published/)).toBeInTheDocument();
@@ -102,6 +110,8 @@ describe('posting form (create)', () => {
     await u.type(await screen.findByLabelText('Job or internship title'), 'Ok');
     await u.selectOptions(screen.getByLabelText('Category'), 'job');
     await u.click(screen.getByRole('button', { name: 'Save as draft' }));
+    await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save draft' }));
+    await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save draft' }));
     expect(await screen.findByText('Title must be 200 characters or fewer.')).toBeInTheDocument();
   });
 });
@@ -124,6 +134,7 @@ describe('posting form (edit)', () => {
 
     await u.type(screen.getByLabelText('Qualifications'), 'JS and SQL');
     await u.click(screen.getByRole('button', { name: 'Save changes' }));
+    await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(postingService.update).toHaveBeenCalledWith('5', expect.objectContaining({ qualifications: 'JS and SQL' })));
   });
 

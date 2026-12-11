@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Alert from '../../components/common/Alert';
 import Avatar from '../../components/common/Avatar';
 import Button from '../../components/common/Button';
+import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { PageLoader } from '../../components/common/Spinner';
 import FileUploadField from '../../components/forms/FileUploadField';
 import TextField from '../../components/forms/TextField';
@@ -19,6 +20,7 @@ export default function OrganizationProfilePage() {
   const [saved, setSaved] = useState('');
   const [saving, setSaving] = useState(false);
   const [logoVersion, setLogoVersion] = useState(Date.now());
+  const [confirmSave, setConfirmSave] = useState(false);
 
   const toForm = (p) => ({
     organizationName: p.organizationName || '', organizationDescription: p.organizationDescription || '',
@@ -38,11 +40,12 @@ export default function OrganizationProfilePage() {
 
   const update = (name) => (e) => { setForm((f) => ({ ...f, [name]: e.target.value })); setSaved(''); setErrors((er) => ({ ...er, [name]: undefined })); };
 
-  const save = async (e) => {
-    e.preventDefault();
+  const save = async (e, confirmed = false) => {
+    e?.preventDefault();
     setFormError('');
     setSaved('');
     if (!form.organizationName.trim()) { setErrors({ organizationName: 'Organization name is required.' }); return; }
+    if (!confirmed) { setConfirmSave(true); return; }
     setSaving(true);
     try {
       const res = await employerService.updateProfile(form);
@@ -56,6 +59,7 @@ export default function OrganizationProfilePage() {
       setErrors(parsed.fieldErrors);
     } finally {
       setSaving(false);
+      setConfirmSave(false);
     }
   };
 
@@ -106,6 +110,11 @@ export default function OrganizationProfilePage() {
           </div>
         </form>
       </section>
+      {confirmSave && (
+        <ConfirmDialog title="Save organization" confirmLabel="Save organization" busy={saving} onCancel={() => setConfirmSave(false)} onConfirm={() => save(null, true)}>
+          <p>Save the changes to your organization profile?</p>
+        </ConfirmDialog>
+      )}
     </>
   );
 }

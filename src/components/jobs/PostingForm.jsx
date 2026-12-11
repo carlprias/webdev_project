@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Alert from '../common/Alert';
 import Button from '../common/Button';
+import ConfirmDialog from '../common/ConfirmDialog';
+import { listCities, listProvinces } from '../../services/philippineLocationService';
 import SelectField from '../forms/SelectField';
 import TagInput from '../forms/TagInput';
 import TextAreaField from '../forms/TextAreaField';
@@ -38,6 +40,51 @@ export default function PostingForm({ posting = null, submit, lockCategory = fal
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState('');
+  const [pendingAction, setPendingAction] = useState('');
+  const [provinces, setProvinces] = useState([]);
+  const [cities, setCities] = useState([]);
+  const [provinceCode, setProvinceCode] = useState('');
+  const [cityCode, setCityCode] = useState('');
+  const [locationDetails, setLocationDetails] = useState('');
+  const [locationLoading, setLocationLoading] = useState(true);
+  const [locationError, setLocationError] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLocationLoading(true);
+    listProvinces(controller.signal)
+      .then((items) => {
+        setProvinces(items);
+        if (posting?.workLocation) {
+          const parts = posting.workLocation.split(',').map((part) => part.trim()).filter(Boolean);
+          setLocationDetails(parts.length >= 3 ? parts.slice(0, -2).join(', ') : '');
+          const province = items.find((item) => item.name.toLowerCase() === (parts.at(-1) || '').toLowerCase());
+          if (province) setProvinceCode(province.code);
+          const cityName = parts.at(-2);
+          if (cityName) setForm((current) => ({ ...current, workLocation: posting.workLocation }));
+        }
+      })
+      .catch(() => setLocationError('Province and city options could not be loaded.'))
+      .finally(() => setLocationLoading(false));
+    return () => controller.abort();
+  }, [posting?.workLocation]);
+
+  const selectedProvince = provinces.find((item) => item.code === provinceCode);
+  useEffect(() => {
+    if (!selectedProvince) { setCities([]); setCityCode(''); return undefined; }
+    const controller = new AbortController();
+    listCities(selectedProvince, controller.signal)
+      .then((items) => {
+        setCities(items);
+        if (posting?.workLocation) {
+          const parts = posting.workLocation.split(',').map((part) => part.trim()).filter(Boolean);
+          const city = items.find((item) => item.name.toLowerCase() === (parts.at(-2) || '').toLowerCase());
+          if (city) setCityCode(city.code);
+        }
+      })
+      .catch(() => setLocationError('City and municipality options could not be loaded.'));
+    return () => controller.abort();
+  }, [selectedProvince?.code, selectedProvince?.parentType, posting?.workLocation]);
 
   const set = (name) => (valueOrEvent) => {
     const value = valueOrEvent?.target ? valueOrEvent.target.value : valueOrEvent;
@@ -55,31 +102,53 @@ export default function PostingForm({ posting = null, submit, lockCategory = fal
     setErrors((er) => ({ ...er, opportunityType: undefined, employmentType: undefined }));
   };
 
-  const run = async (kind) => {
+  const run = async (kind, confirmed = false) => {
     const publish = kind === 'publish';
     const complete = publish || !isDraft;
-    const found = validatePostingForm(form, { complete });
+    const provinceName = provinces.find((item) => item.code === provinceCode)?.name || '';
+    const cityName = cities.find((item) => item.code === cityCode)?.name || '';
+    const locationChanged = !!provinceCode || !!cityCode || !!locationDetails.trim();
+    const normalized = {
+      ...form,
+      workLocation: locationChanged
+        ? [locationDetails.trim(), cityName, provinceName].filter(Boolean).join(', ')
+        : form.workLocation,
+    };
+    const found = validatePostingForm(normalized, { complete });
+    if (!posting && normalized.openingDate && normalized.openingDate < localToday()) found.openingDate = 'The application open date cannot be in the past.';
     setErrors(found);
     setFormError('');
     if (Object.keys(found).length) {
       setFormError(complete ? 'Some required information is missing or invalid. Please check the highlighted fields.' : 'Please correct the highlighted fields.');
       return;
     }
+    if (!confirmed) {
+      setPendingAction(kind);
+      return;
+    }
     setBusy(kind);
     try {
-      await submit({ ...form, availablePositions: form.availablePositions === '' ? null : Number(form.availablePositions), publish });
+      await submit({ ...normalized, availablePositions: normalized.availablePositions === '' ? null : Number(normalized.availablePositions), publish });
     } catch (err) {
       const parsed = parseApiError(err);
       setFormError(parsed.message);
       setErrors(parsed.fieldErrors);
     } finally {
       setBusy('');
+      setPendingAction('');
     }
   };
 
   const employmentOptions = opts(EMPLOYMENT_LABELS, EMPLOYMENT_BY_TYPE[form.opportunityType] || []);
+  const selectProvince = (event) => {
+    setProvinceCode(event.target.value);
+    setCityCode('');
+    setCities([]);
+  };
+  const selectCity = (event) => setCityCode(event.target.value);
 
   return (
+    <>
     <form onSubmit={(e) => { e.preventDefault(); run(isDraft ? 'draft' : 'save'); }} noValidate className="posting-form">
       <Alert type="error">{formError}</Alert>
 
@@ -89,7 +158,9 @@ export default function PostingForm({ posting = null, submit, lockCategory = fal
           <TextField className="span-2" label="Job or internship title" value={form.title} onChange={set('title')} error={errors.title} />
           <SelectField label="Category" options={TYPE_OPTIONS} placeholder="Choose category" value={form.opportunityType} onChange={setType} error={errors.opportunityType} disabled={lockCategory} />
           <SelectField label="Employment type" options={employmentOptions} placeholder={form.opportunityType ? 'Choose type' : 'Choose a category first'} value={form.employmentType} onChange={set('employmentType')} error={errors.employmentType} disabled={!form.opportunityType} />
-          <TextField label="Work location" value={form.workLocation} onChange={set('workLocation')} error={errors.workLocation} />
+          <SelectField label="Province" options={provinces.map((item) => ({ value: item.code, label: item.name }))} value={provinceCode} onChange={selectProvince} error={errors.province} disabled={locationLoading} placeholder="Select province" />
+          <SelectField label="City/Municipality" options={cities.map((item) => ({ value: item.code, label: item.name }))} value={cityCode} onChange={selectCity} error={errors.city} disabled={!provinceCode} placeholder={provinceCode ? 'Select city/municipality' : 'Select province first'} />
+          <TextField className="span-2" label="Building/Unit, Street or other details" value={locationDetails} onChange={(event) => setLocationDetails(event.target.value)} error={errors.locationDetails || errors.workLocation} />
           <SelectField label="Work arrangement (optional)" options={opts(ARRANGEMENT_LABELS, Object.keys(ARRANGEMENT_LABELS))} placeholder="Not specified" value={form.workArrangement} onChange={set('workArrangement')} error={errors.workArrangement} />
         </div>
         {lockCategory && <p className="field-hint">The category cannot be changed because students have already applied.</p>}
@@ -119,7 +190,7 @@ export default function PostingForm({ posting = null, submit, lockCategory = fal
           <TextField label="Salary or internship allowance (optional)" value={form.salaryOrAllowance} onChange={set('salaryOrAllowance')} error={errors.salaryOrAllowance} />
           <TextField label="Available positions (optional)" type="number" inputMode="numeric" min="1" value={form.availablePositions} onChange={set('availablePositions')} error={errors.availablePositions} />
           {form.opportunityType === 'internship' && <TextField label="Internship duration (optional)" hint="For example: 3 months" value={form.internshipDuration} onChange={set('internshipDuration')} error={errors.internshipDuration} />}
-          <TextField label="Applications open" type="date" value={form.openingDate} onChange={set('openingDate')} error={errors.openingDate} />
+          <TextField label="Applications open" type="date" min={localToday()} value={form.openingDate} onChange={set('openingDate')} error={errors.openingDate} />
           <TextField label="Application deadline" type="date" min={form.openingDate || undefined} value={form.deadline} onChange={set('deadline')} error={errors.deadline} />
         </div>
         <p className="field-hint">Applications close automatically after the deadline. Set a future opening date to schedule a posting.</p>
@@ -136,5 +207,17 @@ export default function PostingForm({ posting = null, submit, lockCategory = fal
         )}
       </div>
     </form>
+    {pendingAction && (
+      <ConfirmDialog
+        title={pendingAction === 'publish' ? 'Publish posting' : pendingAction === 'draft' ? 'Save draft' : 'Save changes'}
+        confirmLabel={pendingAction === 'publish' ? 'Publish' : pendingAction === 'draft' ? 'Save draft' : 'Save changes'}
+        busy={!!busy}
+        onCancel={() => setPendingAction('')}
+        onConfirm={() => run(pendingAction, true)}
+      >
+        <p>{pendingAction === 'publish' ? 'Publish this job or internship posting?' : pendingAction === 'draft' ? 'Save this posting as a draft?' : 'Save the changes to this posting?'}</p>
+      </ConfirmDialog>
+    )}
+    </>
   );
 }

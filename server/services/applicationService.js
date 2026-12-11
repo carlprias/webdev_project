@@ -24,6 +24,13 @@ const allFiles = (f) => Object.values(f || {}).flat();
 async function submitApplication(student, body, uploaded, ip) {
   const copied = []; // files we created that must be removed if anything goes wrong
   try {
+    const preliminaryJobId = String(body.jobPostingId || '');
+    if (/^\d{1,18}$/.test(preliminaryJobId)) {
+      const owner = await query('SELECT employer_id FROM job_postings WHERE id = $1', [preliminaryJobId]);
+      if (owner.rows[0] && String(owner.rows[0].employer_id) === String(student.id)) {
+        throw new HttpError(403, 'You cannot apply to your own organization’s posting.', 'OWN_ORGANIZATION_APPLICATION');
+      }
+    }
     const input = validateApplicationInput(body, uploaded);
     const result = await withTransaction(async (client) => {
       const { rows } = await client.query(
@@ -36,6 +43,7 @@ async function submitApplication(student, body, uploaded, ip) {
       );
       const job = rows[0];
       if (!job || !job.visible) throw new HttpError(404, 'This opportunity was not found.', 'NOT_FOUND');
+      if (String(student.id) === String(job.employer_id)) throw new HttpError(403, 'You cannot apply to your own organization’s posting.', 'OWN_ORGANIZATION_APPLICATION');
       if (!job.is_open) throw new HttpError(409, 'This posting is closed or past its deadline and is no longer accepting applications.', 'POSTING_CLOSED');
 
       const existing = (await client.query(

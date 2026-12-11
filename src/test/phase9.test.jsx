@@ -6,17 +6,24 @@ import { MemoryRouter } from 'react-router-dom';
 vi.mock('../services/authService', () => ({ authService: { me: vi.fn(), logout: vi.fn(), register: vi.fn(), publicSettings: vi.fn() } }));
 vi.mock('../services/adminService', () => ({
   adminService: {
+    getUser: vi.fn(), updateUser: vi.fn(),
     dashboard: vi.fn(), listJobs: vi.fn(), getJob: vi.fn(), removeJob: vi.fn(), restoreJob: vi.fn(), listApplications: vi.fn(), statusChanges: vi.fn(),
     activityLogs: vi.fn(), getSettings: vi.fn(), updateSettings: vi.fn(), closeExpired: vi.fn(), sendReminders: vi.fn(), listUsers: vi.fn(),
   },
 }));
 vi.mock('../services/postingService', () => ({ postingService: { setStatus: vi.fn(), update: vi.fn(), get: vi.fn(), list: vi.fn(), dashboard: vi.fn() } }));
 vi.mock('../services/applicationService', () => ({ applicationService: { get: vi.fn(), setResubmission: vi.fn() } }));
+vi.mock('../services/philippineLocationService', () => ({
+  listProvinces: vi.fn().mockResolvedValue([{ code: 'P1', name: 'Test Province', parentType: 'province' }]),
+  listCities: vi.fn().mockResolvedValue([{ code: 'C1', name: 'Test City' }]),
+  listBarangays: vi.fn().mockResolvedValue([{ code: 'B1', name: 'Test Barangay' }]),
+}));
 
 import { authService } from '../services/authService';
 import { adminService } from '../services/adminService';
 import { postingService } from '../services/postingService';
 import { applicationService } from '../services/applicationService';
+import UserDetailModal from '../components/admin/UserDetailModal';
 import { AuthProvider } from '../contexts/AuthContext';
 import AppRoutes from '../routes/AppRoutes';
 
@@ -47,7 +54,7 @@ describe('navigation and access', () => {
 
 describe('dashboard', () => {
   const data = {
-    users: { total: 20, students: 15, employers: 4, admins: 1, pendingVerification: 2, inactive: 1 },
+    users: { total: 20, students: 15, employers: 4, admins: 1, inactive: 1 },
     postings: { total: 12, jobs: 7, internships: 5, open: 6, closed: 4, drafts: 1, scheduled: 1, removed: 1, closingSoon: 3 },
     applications: { total: 40, pending: 20, shortlisted: 10, accepted: 6, rejected: 4 },
     lastSevenDays: { newUsers: 5, newApplications: 9, newPostings: 2 },
@@ -58,19 +65,23 @@ describe('dashboard', () => {
     adminService.dashboard.mockResolvedValue(data);
     renderAt('/admin/dashboard');
     expect(await screen.findByRole('heading', { name: 'Welcome, Ada' })).toBeInTheDocument();
+    const statGroups = screen.getByRole('region', { name: 'Users' }).parentElement;
+    expect(statGroups).toHaveClass('admin-stat-groups');
+    expect(within(statGroups).getAllByRole('region')).toHaveLength(3);
+    expect(screen.getByRole('region', { name: 'Applications' }).querySelector('.admin-applications-stat-grid')).not.toBeNull();
     const val = (region, label) => within(screen.getByRole('region', { name: region })).getByText(label).parentElement;
-    expect(val('Users', 'Registered users')).toHaveTextContent('20');
-    expect(val('Users', 'Student accounts')).toHaveTextContent('15');
-    expect(val('Users', 'Staff and employer accounts')).toHaveTextContent('4');
-    expect(val('Users', 'Administrators')).toHaveTextContent('1');
-    expect(val('Postings', 'Job postings')).toHaveTextContent('7');
-    expect(val('Postings', 'Internship postings')).toHaveTextContent('5');
-    expect(val('Postings', 'Open postings')).toHaveTextContent('6');
-    expect(val('Postings', 'Closed postings')).toHaveTextContent('4');
-    expect(val('Applications', 'Total applications')).toHaveTextContent('40');
-    for (const [l, n] of [['Pending applications', '20'], ['Shortlisted applications', '10'], ['Accepted applications', '6'], ['Rejected applications', '4']]) expect(val('Applications', l)).toHaveTextContent(n);
-    expect(within(screen.getByRole('region', { name: 'Postings' })).getByText('Open postings').closest('a')).toHaveAttribute('href', '/admin/postings?status=open');
-    expect(within(screen.getByRole('region', { name: 'Applications' })).getByText('Pending applications').closest('a')).toHaveAttribute('href', '/admin/applications?status=pending');
+    expect(val('Users', 'Registered')).toHaveTextContent('20');
+    expect(val('Users', 'Student')).toHaveTextContent('15');
+    expect(val('Users', 'Staff and Employer')).toHaveTextContent('4');
+    expect(val('Users', 'Administrator')).toHaveTextContent('1');
+    expect(val('Postings', 'Job Postings')).toHaveTextContent('7');
+    expect(val('Postings', 'Internship')).toHaveTextContent('5');
+    expect(val('Postings', 'Open')).toHaveTextContent('6');
+    expect(val('Postings', 'Closed')).toHaveTextContent('4');
+    expect(val('Applications', 'Total Applications')).toHaveTextContent('40');
+    for (const [l, n] of [['Pending', '20'], ['Shortlisted', '10'], ['Accepted', '6'], ['Rejected', '4']]) expect(val('Applications', l)).toHaveTextContent(n);
+    expect(within(screen.getByRole('region', { name: 'Postings' })).getByText('Open').closest('a')).toHaveAttribute('href', '/admin/postings?status=open');
+    expect(within(screen.getByRole('region', { name: 'Applications' })).getByText('Pending').closest('a')).toHaveAttribute('href', '/admin/applications?status=pending');
 
     const bars = screen.getByRole('list', { name: 'Applications by status' });
     expect(within(bars).getByText(/20/)).toBeInTheDocument();
@@ -80,6 +91,10 @@ describe('dashboard', () => {
     expect(screen.getByText('Posting removed', { selector: '.chip' })).toBeInTheDocument();
     expect(screen.getByText('System')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View the full activity log' })).toHaveAttribute('href', '/admin/activity');
+
+    expect(screen.queryByRole('button', { name: 'Create account' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Create student account' }));
+    expect(await screen.findByRole('heading', { name: 'Create student account' })).toBeInTheDocument();
   });
   it('handles an empty system', async () => {
     adminService.dashboard.mockResolvedValue({ ...data, applications: { total: 0, pending: 0, shortlisted: 0, accepted: 0, rejected: 0 }, topPostings: [], recentActivity: [] });
@@ -87,6 +102,43 @@ describe('dashboard', () => {
     expect(await screen.findByText('No applications have been submitted yet.')).toBeInTheDocument();
     expect(screen.getByText('No activity has been recorded yet.')).toBeInTheDocument();
     expect(within(screen.getByRole('list', { name: 'Applications by status' })).getAllByText('(0%)')).toHaveLength(4);
+  });
+});
+
+describe('admin account information', () => {
+  it('uses the student registration fields and submits the date and location details', async () => {
+    const user = {
+      id: 12, firstName: 'Ada', middleName: 'M', lastName: 'Min', email: 'ada@example.com',
+      role: 'student', roles: ['student'], accountStatus: 'active', employerStatus: null,
+      dateOfBirth: '2000-01-02', address: 'Test Barangay, Test Province', city: 'Test City',
+      contactNumber: '09171234567', sex: 'female', gender: null, age: 26,
+    };
+    adminService.getUser.mockResolvedValue({ user });
+    adminService.updateUser.mockResolvedValue({ message: 'User updated.', user });
+    const userActions = userEvent.setup();
+    render(<MemoryRouter><UserDetailModal userId={user.id} currentUserId={99} onClose={vi.fn()} onChanged={vi.fn()} /></MemoryRouter>);
+
+    await screen.findByRole('heading', { name: 'Edit information' });
+    await waitFor(() => {
+      expect(screen.getByLabelText('Province')).toHaveValue('P1');
+      expect(screen.getByLabelText('City/Municipality')).toHaveValue('C1');
+      expect(screen.getByLabelText('Barangay')).toHaveValue('B1');
+    });
+    expect(screen.getByLabelText('Date of birth')).toHaveValue('2000-01-02');
+    expect(screen.queryByLabelText('Age')).toBeNull();
+
+    await userActions.clear(screen.getByLabelText('First name'));
+    await userActions.type(screen.getByLabelText('First name'), 'Ada-Marie');
+    await userActions.click(screen.getByRole('button', { name: 'Save changes' }));
+    const dialogs = await screen.findAllByRole('dialog');
+    await userActions.click(within(dialogs.at(-1)).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(adminService.updateUser).toHaveBeenCalledWith(user.id, expect.objectContaining({
+      firstName: 'Ada-Marie',
+      dateOfBirth: '2000-01-02',
+      province: 'Test Province',
+      city: 'Test City',
+      barangay: 'Test Barangay',
+    })));
   });
 });
 
@@ -125,7 +177,6 @@ describe('postings oversight', () => {
     await u.selectOptions(screen.getByLabelText('Monitor deadlines'), '7'); await waitFor(() => expect(last().deadlineWithin).toBe('7'));
     await u.selectOptions(screen.getByLabelText('Sort by'), 'applicants'); await waitFor(() => expect(last().sort).toBe('applicants'));
     await u.type(screen.getByLabelText('Search postings by title'), 'web'); await waitFor(() => expect(last().q).toBe('web'));
-    await u.type(screen.getByLabelText('Filter by company'), 'acme'); await waitFor(() => expect(last().company).toBe('acme'));
   });
 
   it('removing needs a reason of at least five characters, and sends it', async () => {
@@ -224,6 +275,7 @@ describe('posting detail and admin edit', () => {
     const quals = screen.getByLabelText('Qualifications');
     await u.clear(quals); await u.type(quals, 'JS and SQL');
     await u.click(screen.getByRole('button', { name: 'Save changes' }));
+    await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(postingService.update).toHaveBeenCalledWith('1', expect.objectContaining({ qualifications: 'JS and SQL' })));
   });
   it('handles an unknown posting', async () => {

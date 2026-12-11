@@ -5,14 +5,8 @@ import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('../services/authService', () => ({ authService: { me: vi.fn(), logout: vi.fn() } }));
 vi.mock('../services/jobService', () => ({ jobService: { list: vi.fn(), get: vi.fn() } }));
-vi.mock('../services/profileService', async (orig) => {
-  const real = await orig();
-  return { ...real, studentService: { ...real.studentService, getDashboard: vi.fn() } };
-});
-
 import { authService } from '../services/authService';
 import { jobService } from '../services/jobService';
-import { studentService } from '../services/profileService';
 import { AuthProvider } from '../contexts/AuthContext';
 import AppRoutes from '../routes/AppRoutes';
 import { daysUntil, deadlineInfo, formatDate, postedAgo } from '../utils/format';
@@ -47,7 +41,6 @@ describe('date helpers', () => {
   });
   it('words the posted date', () => { expect(postedAgo(new Date(2026, 5, 10, 8).toISOString(), now)).toBe('Posted today'); expect(postedAgo(new Date(2026, 5, 7).toISOString(), now)).toBe('Posted 3 days ago'); });
 });
-
 describe('browse opportunities', () => {
   it('is public, and each card shows the required information with a View details link', async () => {
     renderAt('/opportunities');
@@ -145,8 +138,7 @@ describe('browse opportunities', () => {
 
   it('works inside the student area with student links', async () => {
     renderAt('/student/opportunities', student);
-    const link = await screen.findByRole('link', { name: 'Web Developer Intern' });
-    expect(link).toHaveAttribute('href', '/student/opportunities/1');
+    expect(await screen.findByRole('heading', { name: 'Jobs for you' })).toBeInTheDocument();
     expect(within(screen.getByRole('navigation', { name: 'Main' })).getByText('Browse opportunities')).toBeInTheDocument();
   });
 });
@@ -190,52 +182,5 @@ describe('opportunity details', () => {
     jobService.get.mockRejectedValue({ response: { status: 404, data: { message: 'Opportunity not found.' } } });
     renderAt('/opportunities/999');
     expect(await screen.findByRole('heading', { name: 'Opportunity not found' })).toBeInTheDocument();
-  });
-});
-
-describe('student dashboard', () => {
-  const base = {
-    stats: { openInternships: 4, openJobs: 6, totalApplications: 5, pending: 2, shortlisted: 1, accepted: 1, rejected: 1 },
-    recentlyPosted: [mkJob({ id: 11, title: 'Newest Role', applied: true })],
-    recommended: [mkJob({ id: 12, title: 'Matched Role', matchScore: 7, matchReasons: ['Matches your skills: React, SQL', 'Internship opening for current students'] })],
-    upcomingDeadlines: [mkJob({ id: 13, title: 'Closing Soon', deadline: isoDay(1) })],
-    profileHints: { skillCount: 2, hasEducation: true, hasResume: false },
-  };
-
-  it('shows every required statistic, recommendations with reasons, deadlines and recent postings', async () => {
-    studentService.getDashboard.mockResolvedValue(base);
-    renderAt('/student/dashboard', student);
-    expect(await screen.findByRole('heading', { name: 'Welcome, Ana' })).toBeInTheDocument();
-    const stats = screen.getByRole('region', { name: 'Overview' });
-    const stat = (label) => within(stats).getByText(label).parentElement;
-    expect(stat('Open internships')).toHaveTextContent('4');
-    expect(stat('Open jobs')).toHaveTextContent('6');
-    expect(stat('Applications submitted')).toHaveTextContent('5');
-    expect(stat('Pending')).toHaveTextContent('2');
-    expect(stat('Shortlisted')).toHaveTextContent('1');
-    expect(stat('Accepted')).toHaveTextContent('1');
-    expect(stat('Rejected')).toHaveTextContent('1');
-    expect(within(stats).getByText('Open internships').closest('a')).toHaveAttribute('href', '/student/opportunities?type=internship');
-
-    expect(screen.getByRole('link', { name: 'Matched Role' })).toBeInTheDocument();
-    expect(screen.getByText('Matches your skills: React, SQL')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Closing Soon' })).toBeInTheDocument();
-    expect(screen.getByText('Closes tomorrow')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Newest Role' })).toBeInTheDocument();
-    expect(screen.getByText('Applied')).toBeInTheDocument();
-  });
-
-  it('explains how to get recommendations when the profile is empty', async () => {
-    studentService.getDashboard.mockResolvedValue({ ...base, recommended: [], profileHints: { skillCount: 0, hasEducation: false, hasResume: false } });
-    renderAt('/student/dashboard', student);
-    expect(await screen.findByText('No recommendations yet.')).toBeInTheDocument();
-    expect(within(screen.getByRole('main')).getByRole('link', { name: 'My profile' })).toHaveAttribute('href', '/student/profile');
-  });
-
-  it('shows empty states for deadlines and postings', async () => {
-    studentService.getDashboard.mockResolvedValue({ ...base, recentlyPosted: [], upcomingDeadlines: [], recommended: [] });
-    renderAt('/student/dashboard', student);
-    expect(await screen.findByText(/No openings are closing in the next two weeks/)).toBeInTheDocument();
-    expect(screen.getByText(/No opportunities have been posted yet/)).toBeInTheDocument();
   });
 });

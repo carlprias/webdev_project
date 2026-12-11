@@ -1,5 +1,3 @@
--- 001_initial_schema.sql
--- Campus Internship and Job Portal: initial relational schema.
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS citext;
@@ -28,9 +26,9 @@ CREATE TABLE users (
   password_hash     VARCHAR(100) NOT NULL,
   role              VARCHAR(20)  NOT NULL DEFAULT 'student'
                     CHECK (role IN ('student', 'employer', 'admin')),
-  email_verified    BOOLEAN      NOT NULL DEFAULT FALSE,
-  account_status    VARCHAR(25)  NOT NULL DEFAULT 'pending_verification'
-                    CHECK (account_status IN ('pending_verification', 'active', 'deactivated', 'suspended')),
+  email_verified    BOOLEAN      NOT NULL DEFAULT TRUE,
+  account_status    VARCHAR(25)  NOT NULL DEFAULT 'active'
+                    CHECK (account_status IN ('active', 'deactivated', 'suspended')),
   failed_login_attempts INTEGER  NOT NULL DEFAULT 0,
   locked_until      TIMESTAMPTZ,
   last_login_at     TIMESTAMPTZ,
@@ -50,7 +48,7 @@ CREATE TABLE otp_verifications (
   user_id        BIGINT      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   otp_hash       VARCHAR(128) NOT NULL,
   purpose        VARCHAR(25) NOT NULL
-                 CHECK (purpose IN ('registration', 'login', 'password_reset', 'reset_token')),
+                 CHECK (purpose IN ('password_reset', 'reset_token')),
   expires_at     TIMESTAMPTZ NOT NULL,
   verified_at    TIMESTAMPTZ,
   invalidated_at TIMESTAMPTZ,

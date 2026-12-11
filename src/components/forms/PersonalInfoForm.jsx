@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Alert from '../common/Alert';
 import Button from '../common/Button';
+import ConfirmDialog from '../common/ConfirmDialog';
 import TextField from './TextField';
 import SelectField from './SelectField';
 import { SEX_OPTIONS, GENDER_OPTIONS } from '../../utils/options';
@@ -25,6 +26,7 @@ export default function PersonalInfoForm({ initial, extras = [], submit, onSaved
   const [formError, setFormError] = useState('');
   const [success, setSuccess] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pendingSave, setPendingSave] = useState(false);
 
   const update = (name) => (e) => {
     setForm((f) => ({ ...f, [name]: e.target.value }));
@@ -44,9 +46,14 @@ export default function PersonalInfoForm({ initial, extras = [], submit, onSaved
     setErrors(found);
     if (Object.keys(found).length) { setFormError('Please correct the highlighted fields.'); return; }
 
+    setPendingSave({ age: Number(form.age), ...form });
+  };
+
+  const confirmSave = async () => {
+    if (!pendingSave) return;
     setBusy(true);
     try {
-      const res = await submit({ ...form, age: Number(form.age) });
+      const res = await submit(pendingSave);
       setSuccess(res.message || 'Saved.');
       onSaved?.(res);
       if (resetOnSuccess) setForm(toForm());
@@ -56,10 +63,12 @@ export default function PersonalInfoForm({ initial, extras = [], submit, onSaved
       setErrors(parsed.fieldErrors);
     } finally {
       setBusy(false);
+      setPendingSave(false);
     }
   };
 
   return (
+    <>
     <form onSubmit={onSubmit} noValidate>
       <Alert type="error">{formError}</Alert>
       <Alert type="success">{success}</Alert>
@@ -83,5 +92,11 @@ export default function PersonalInfoForm({ initial, extras = [], submit, onSaved
         <Button type="submit" loading={busy}>{submitLabel}</Button>
       </div>
     </form>
+    {pendingSave && (
+      <ConfirmDialog title="Save changes" confirmLabel="Save changes" busy={busy} onCancel={() => setPendingSave(false)} onConfirm={confirmSave}>
+        <p>Save these changes to your personal information?</p>
+      </ConfirmDialog>
+    )}
+    </>
   );
 }

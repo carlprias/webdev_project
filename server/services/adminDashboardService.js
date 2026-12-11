@@ -8,7 +8,6 @@ async function getDashboard() {
                   COUNT(*) FILTER (WHERE role = 'student')::int AS students,
                   COUNT(*) FILTER (WHERE role = 'employer' OR EXISTS (SELECT 1 FROM employer_applications ea WHERE ea.user_id=users.id AND ea.status='approved'))::int AS employers,
                   COUNT(*) FILTER (WHERE role = 'admin')::int AS admins,
-                  COUNT(*) FILTER (WHERE account_status = 'pending_verification')::int AS pending_verification,
                   COUNT(*) FILTER (WHERE account_status IN ('deactivated', 'suspended'))::int AS inactive
              FROM users`),
     query(`SELECT COUNT(*)::int AS total,
@@ -33,12 +32,12 @@ async function getDashboard() {
                   (SELECT COUNT(*)::int FROM applications WHERE applied_at >= NOW() - INTERVAL '7 days') AS new_applications,
                   (SELECT COUNT(*)::int FROM job_postings WHERE created_at >= NOW() - INTERVAL '7 days' AND posting_status <> 'draft') AS new_postings`),
     query(`SELECT j.id, j.title, ep.organization_name, COUNT(a.id)::int AS applicants
-             FROM job_postings j JOIN employer_profiles ep ON ep.user_id = j.employer_id JOIN applications a ON a.job_posting_id = j.id
+             FROM job_postings j LEFT JOIN employer_profiles ep ON ep.user_id = j.employer_id LEFT JOIN applications a ON a.job_posting_id = j.id
             GROUP BY j.id, ep.organization_name ORDER BY applicants DESC, j.id DESC LIMIT 5`),
   ]);
   const u = users.rows[0]; const p = postings.rows[0]; const a = apps.rows[0]; const w = week.rows[0];
   return {
-    users: { total: u.total, students: u.students, employers: u.employers, admins: u.admins, pendingVerification: u.pending_verification, inactive: u.inactive },
+    users: { total: u.total, students: u.students, employers: u.employers, admins: u.admins, inactive: u.inactive },
     postings: { total: p.total, jobs: p.jobs, internships: p.internships, open: p.open, closed: p.closed, drafts: p.drafts, scheduled: p.scheduled, removed: p.removed, closingSoon: p.closing_soon },
     applications: { total: a.total, pending: a.pending, shortlisted: a.shortlisted, accepted: a.accepted, rejected: a.rejected },
     lastSevenDays: { newUsers: w.new_users, newApplications: w.new_applications, newPostings: w.new_postings },

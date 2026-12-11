@@ -3,7 +3,7 @@ const HttpError = require('../utils/httpError');
 const asyncHandler = require('../utils/asyncHandler');
 const { verifyAccessToken } = require('../utils/tokens');
 
-/** Requires a valid access-token cookie (or Bearer header), a live session, and an active verified account. */
+/** Requires a valid access-token cookie (or Bearer header), a live session, and an active account. */
 const authenticate = asyncHandler(async (req, res, next) => {
   const header = req.headers.authorization;
   const token = req.cookies.access_token || (header && header.startsWith('Bearer ') ? header.slice(7) : null);
@@ -17,7 +17,7 @@ const authenticate = asyncHandler(async (req, res, next) => {
   }
 
   const { rows } = await query(
-    `SELECT u.id, u.role, u.email, u.first_name, u.last_name, u.account_status, u.email_verified,
+    `SELECT u.id, u.role, u.email, u.first_name, u.last_name, u.account_status,
             EXISTS (SELECT 1 FROM employer_applications ea WHERE ea.user_id=u.id AND ea.status='approved') AS employer_approved
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.id = $1 AND s.user_id = $2 AND s.revoked_at IS NULL AND s.expires_at > NOW()`,
@@ -25,7 +25,7 @@ const authenticate = asyncHandler(async (req, res, next) => {
   );
   const user = rows[0];
   if (!user) throw new HttpError(401, 'Your session is no longer valid. Please sign in again.', 'SESSION_INVALID');
-  if (!user.email_verified || user.account_status !== 'active') {
+  if (user.account_status !== 'active') {
     throw new HttpError(403, 'This account cannot access the system.', 'ACCOUNT_INACTIVE');
   }
   // Role always comes from the database, never from the token alone.
@@ -46,7 +46,7 @@ const optionalAuth = asyncHandler(async (req, res, next) => {
               EXISTS (SELECT 1 FROM employer_applications ea WHERE ea.user_id=u.id AND ea.status='approved') AS employer_approved
          FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.id = $1 AND s.user_id = $2 AND s.revoked_at IS NULL AND s.expires_at > NOW()
-          AND u.email_verified = TRUE AND u.account_status = 'active'`,
+          AND u.account_status = 'active'`,
       [payload.sid, payload.sub]
     );
     if (rows[0]) {

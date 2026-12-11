@@ -218,7 +218,7 @@ test('admin analytics: an employer\'s own line is exact, and demand/supply skill
 // ---------------------------------------------------------------- admin CSV
 test('admin CSV reports: all four types download with the right headers and no secrets', async () => {
   const expected = {
-    users: 'ID,First name,Last name,Email,Role,Status,Email verified,Organization,Joined,Last sign-in',
+    users: 'ID,First name,Last name,Email,Role,Status,Organization,Joined,Last sign-in',
     postings: 'ID,Title,Organization,Category,Employment type,Location,Status,Opening date,Deadline,Applicants,Created,Removed',
     applications: 'Reference,Applicant,Applicant email,Posting,Organization,Applied,Status,Last updated',
     activity: 'When,User,Role,Action,Details,IP address',

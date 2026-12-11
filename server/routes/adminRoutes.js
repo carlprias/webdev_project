@@ -11,7 +11,6 @@ router.get('/users/:id', c.get);
 router.put('/users/:id', c.update);
 router.patch('/users/:id/status', c.setStatus);
 router.patch('/users/:id/role', c.setRole);
-router.patch('/users/:id/verification', c.setVerification);
 router.get('/employer-applications', employerApplications.list);
 router.patch('/employer-applications/:id', employerApplications.review);
 

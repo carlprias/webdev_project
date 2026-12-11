@@ -30,7 +30,7 @@ async function sendDeadlineReminders() {
   const students = (await query(
     `SELECT u.id, u.email, u.first_name, sp.skills, sp.educational_background
        FROM users u JOIN student_profiles sp ON sp.user_id = u.id
-      WHERE u.role = 'student' AND u.account_status = 'active' AND u.email_verified = TRUE`)).rows;
+      WHERE u.role = 'student' AND u.account_status = 'active'`)).rows;
   const applied = new Set((await query('SELECT student_id, job_posting_id FROM applications WHERE job_posting_id = ANY($1)', [ids])).rows.map((r) => `${r.student_id}:${r.job_posting_id}`));
 
   let sent = 0;

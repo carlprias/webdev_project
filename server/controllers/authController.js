@@ -8,21 +8,11 @@ const ctx = (req) => ({ ip: req.ip, userAgent: req.get('user-agent') });
 
 exports.register = asyncHandler(async (req, res) => {
   const result = await auth.register(v.validateRegistration(req.body, { requireDateOfBirth: true }), ip(req));
-  res.status(201).json({ message: 'Account created. Check your email for a verification code.', ...result });
-});
-
-exports.verifyRegistration = asyncHandler(async (req, res) => {
-  await auth.verifyRegistration(v.validateEmailOtp(req.body), ip(req));
-  res.json({ message: 'Email verified. You can now sign in.' });
+  res.status(201).json({ message: 'Account created. You can now sign in.', ...result });
 });
 
 exports.login = asyncHandler(async (req, res) => {
-  const result = await auth.login(v.validateLogin(req.body), ip(req));
-  res.json({ message: 'We sent a 6-digit code to your email.', otpRequired: true, ...result });
-});
-
-exports.verifyLoginOtp = asyncHandler(async (req, res) => {
-  const result = await auth.verifyLoginOtp(v.validateEmailOtp(req.body), ctx(req));
+  const result = await auth.login(v.validateLogin(req.body), ctx(req));
   setAuthCookies(res, result);
   res.json({ message: 'Signed in.', user: result.user, redirectTo: result.redirectTo });
 });

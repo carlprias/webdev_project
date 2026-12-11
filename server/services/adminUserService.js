@@ -13,7 +13,7 @@ const listShape = (r) => ({
   id: r.id, firstName: r.first_name, lastName: r.last_name, email: r.email, role: r.role,
   roles: r.employer_application_status === 'approved' && r.role === 'student' ? ['student', 'employer'] : [r.role],
   employerStatus: r.employer_application_status || null,
-  accountStatus: r.account_status, emailVerified: r.email_verified, organizationName: r.organization_name || null,
+  accountStatus: r.account_status, organizationName: r.organization_name || null,
   createdAt: r.created_at, lastLoginAt: r.last_login_at,
 });
 
@@ -21,6 +21,7 @@ const detailShape = (r) => ({
   ...listShape(r),
   middleName: r.middle_name, address: r.address, city: r.city, contactNumber: r.contact_number,
   sex: r.sex, gender: r.gender, age: r.age,
+  dateOfBirth: r.date_of_birth ? new Date(r.date_of_birth).toISOString().slice(0, 10) : null,
 });
 
 async function listUsers(q) {
@@ -35,7 +36,7 @@ async function listUsers(q) {
       : `u.role = $${params.length}`);
   }
   if (q.status) {
-    if (![...STATUSES, 'pending_verification'].includes(q.status)) throw new HttpError(400, 'Invalid status filter.', 'VALIDATION_ERROR');
+    if (!STATUSES.includes(q.status)) throw new HttpError(400, 'Invalid status filter.', 'VALIDATION_ERROR');
     params.push(q.status); where.push(`u.account_status = $${params.length}`);
   }
   if (q.search && String(q.search).trim()) {
@@ -72,13 +73,16 @@ async function createAccount(actor, d, ip) {
   const unusableHash = await hashPassword(crypto.randomBytes(32).toString('hex'));
   const user = await withTransaction(async (client) => {
     const { rows } = await client.query(
-      `INSERT INTO users (first_name,last_name,middle_name,address,city,contact_number,sex,gender,email,age,password_hash,role,email_verified,account_status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,TRUE,'active') RETURNING *`,
-      [d.firstName, d.lastName, d.middleName, d.address, d.city, d.contactNumber, d.sex, d.gender, d.email, d.age, unusableHash, d.role]
+      `INSERT INTO users (first_name,last_name,middle_name,address,city,contact_number,sex,gender,email,date_of_birth,age,password_hash,role,email_verified,account_status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,TRUE,'active') RETURNING *`,
+      [d.firstName, d.lastName, d.middleName, d.address, d.city, d.contactNumber, d.sex, d.gender, d.email, d.dateOfBirth, d.age, unusableHash, d.role]
     );
     if (d.role === 'employer') {
       await client.query('INSERT INTO employer_profiles (user_id, organization_name, contact_person) VALUES ($1,$2,$3)',
         [rows[0].id, d.organizationName, `${d.firstName} ${d.lastName}`]);
+    }
+    if (d.role === 'student') {
+      await client.query('INSERT INTO student_profiles (user_id) VALUES ($1)', [rows[0].id]);
     }
     await logActivity({ userId: actor.id, action: 'ACCOUNT_CREATED', description: `Created ${d.role} account for ${d.email}.`, ip }, client);
     return rows[0];
@@ -89,8 +93,8 @@ async function createAccount(actor, d, ip) {
 
 async function updateUser(actor, id, d, ip) {
   const { rowCount } = await query(
-    `UPDATE users SET first_name=$2, last_name=$3, middle_name=$4, address=$5, city=$6, contact_number=$7, sex=$8, gender=$9, age=$10 WHERE id=$1`,
-    [id, d.firstName, d.lastName, d.middleName, d.address, d.city, d.contactNumber, d.sex, d.gender, d.age]
+    `UPDATE users SET first_name=$2, last_name=$3, middle_name=$4, address=$5, city=$6, contact_number=$7, sex=$8, gender=$9, age=$10, date_of_birth=$11 WHERE id=$1`,
+    [id, d.firstName, d.lastName, d.middleName, d.address, d.city, d.contactNumber, d.sex, d.gender, d.age, d.dateOfBirth]
   );
   if (!rowCount) throw new HttpError(404, 'User not found.', 'NOT_FOUND');
   await logActivity({ userId: actor.id, action: 'USER_UPDATED', description: `Edited information of user #${id}.`, ip });
@@ -104,11 +108,8 @@ const forbidSelf = (actor, id, what) => {
 async function setStatus(actor, id, status, ip) {
   if (!STATUSES.includes(status)) throw new HttpError(400, 'Status must be active, deactivated or suspended.', 'VALIDATION_ERROR');
   forbidSelf(actor, id, 'change the status of');
-  const user = (await query('SELECT id, email_verified, account_status FROM users WHERE id = $1', [id])).rows[0];
+  const user = (await query('SELECT id, account_status FROM users WHERE id = $1', [id])).rows[0];
   if (!user) throw new HttpError(404, 'User not found.', 'NOT_FOUND');
-  if (status === 'active' && !user.email_verified) {
-    throw new HttpError(409, 'This account has not verified its email. Mark the email as verified first.', 'NOT_VERIFIED');
-  }
   await withTransaction(async (client) => {
     await client.query('UPDATE users SET account_status = $2, failed_login_attempts = 0, locked_until = NULL WHERE id = $1', [id, status]);
     if (status !== 'active') await revokeSessions(id, client);
@@ -145,24 +146,4 @@ async function setRole(actor, id, role, organizationName, ip) {
   return getUser(id);
 }
 
-async function setVerification(actor, id, verified, ip) {
-  if (typeof verified !== 'boolean') throw new HttpError(400, 'emailVerified must be true or false.', 'VALIDATION_ERROR');
-  forbidSelf(actor, id, 'change the verification of');
-  const user = (await query('SELECT id, account_status FROM users WHERE id = $1', [id])).rows[0];
-  if (!user) throw new HttpError(404, 'User not found.', 'NOT_FOUND');
-  await withTransaction(async (client) => {
-    if (verified) {
-      await client.query(
-        `UPDATE users SET email_verified = TRUE,
-                account_status = CASE WHEN account_status = 'pending_verification' THEN 'active' ELSE account_status END
-          WHERE id = $1`, [id]);
-    } else {
-      await client.query(`UPDATE users SET email_verified = FALSE, account_status = 'pending_verification' WHERE id = $1`, [id]);
-      await revokeSessions(id, client);
-    }
-    await logActivity({ userId: actor.id, action: 'VERIFICATION_CHANGED', description: `Set user #${id} email verified = ${verified}.`, ip }, client);
-  });
-  return getUser(id);
-}
-
-module.exports = { listUsers, getUser, createAccount, updateUser, setStatus, setRole, setVerification };
+module.exports = { listUsers, getUser, createAccount, updateUser, setStatus, setRole };

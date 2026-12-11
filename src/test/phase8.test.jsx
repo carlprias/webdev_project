@@ -6,11 +6,6 @@ import { MemoryRouter } from 'react-router-dom';
 vi.mock('../services/authService', () => ({ authService: { me: vi.fn(), logout: vi.fn() } }));
 vi.mock('../services/notificationService', () => ({ notificationService: { list: vi.fn(), unreadCount: vi.fn(), markRead: vi.fn(), markAllRead: vi.fn() } }));
 vi.mock('../services/postingService', () => ({ postingService: { dashboard: vi.fn().mockResolvedValue({ stats: {}, recentApplications: [] }), list: vi.fn() } }));
-vi.mock('../services/profileService', async (orig) => {
-  const real = await orig();
-  return { ...real, studentService: { ...real.studentService, getDashboard: vi.fn().mockResolvedValue({ stats: {}, recentlyPosted: [], recommended: [], upcomingDeadlines: [], profileHints: {} }) } };
-});
-
 import { authService } from '../services/authService';
 import { notificationService } from '../services/notificationService';
 import { AuthProvider } from '../contexts/AuthContext';
@@ -156,7 +151,7 @@ describe('employer notification panel', () => {
 describe('navigation badge', () => {
   it('shows the unread count on the Notifications link for students and employers, hidden at zero', async () => {
     notificationService.unreadCount.mockResolvedValue({ unreadCount: 130 });
-    const a = renderAt('/student/dashboard', 'student');
+    const a = renderAt('/student/opportunities', 'student');
     const link = await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('link', { name: /Notifications/ });
     expect(await within(link).findByText('99+')).toBeInTheDocument();
     a.unmount();
@@ -172,7 +167,7 @@ describe('navigation badge', () => {
     afterEach(() => vi.useRealTimers());
     it('refreshes the count every minute', async () => {
       notificationService.unreadCount.mockResolvedValueOnce({ unreadCount: 1 }).mockResolvedValue({ unreadCount: 4 });
-      renderAt('/student/dashboard', 'student');
+      renderAt('/student/opportunities', 'student');
       const nav = await screen.findByRole('navigation', { name: 'Main' });
       expect(await within(nav).findByLabelText('1 unread')).toBeInTheDocument();
       await act(async () => { await vi.advanceTimersByTimeAsync(60000); });

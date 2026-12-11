@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
 
 const FAQ = [
-  ['How do I create an account?', 'Students who are at least 18 years old register on the Create account page with their date of birth and confirm their email with a one-time code. After signing in, they can apply for verified employer access from Be an Employer.'],
-  ['Why do I get a code every time I sign in?', 'Each sign-in needs your password and a one-time code emailed to you. Codes expire after a few minutes and work once.'],
-  ['I did not receive my code.', 'Check your spam folder, then use Resend code after the countdown. If it still does not arrive, contact your campus administrator.'],
+  ['How do I create an account?', 'Students who are at least 18 years old can create an account with their date of birth and sign in right away using their email and password. After signing in, they can apply for verified employer access from Be an Employer.'],
+  ['How do I sign in?', 'Enter the email address and password you used to create your account. Sign-in does not require an email code.'],
+  ['I did not receive my password-reset code.', 'Password-reset codes are sent by email. Check your spam folder, then use Resend code after the countdown. If it still does not arrive, contact your campus administrator.'],
   ['How do I apply?', 'Open an opportunity and choose Apply now. Choose a resume, attach any required documents, add an optional cover letter, provide consent and capture or upload a selfie, then review and submit. You receive a reference number.'],
   ['Can I apply twice to the same posting?', 'No. If you made a mistake, ask an administrator to allow one resubmission.'],
   ['What do the application statuses mean?', 'Pending: received and waiting. Shortlisted: the employer wants to consider you further. Accepted or Rejected: the employer made a decision. You are notified of every change.'],

@@ -126,6 +126,7 @@ async function getJob(id, user) {
 
   const job = {
     ...cardShape({ ...r, short_description: null }),
+    ownOrganization: !!(user && (user.roles || [user.role]).includes('employer') && String(user.id) === String(r.employer_id)),
     description: r.description,
     responsibilities: r.responsibilities,
     qualifications: r.qualifications,
