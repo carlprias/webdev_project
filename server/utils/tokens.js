@@ -16,7 +16,7 @@ const hashRefreshToken = (token) => crypto.createHash('sha256').update(token).di
 const cookieBase = {
   httpOnly: true,
   secure: config.isProduction,
-  sameSite: 'lax',
+  sameSite: config.isProduction ? 'none' : 'lax',
 };
 
 const setAuthCookies = (res, { accessToken, refreshToken, rememberMe }) => {
