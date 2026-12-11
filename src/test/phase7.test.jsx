@@ -6,15 +6,10 @@ import { MemoryRouter } from 'react-router-dom';
 vi.mock('../services/authService', () => ({ authService: { me: vi.fn(), logout: vi.fn() } }));
 vi.mock('../services/applicationService', () => ({ applicationService: { submit: vi.fn(), listMine: vi.fn(), getMine: vi.fn(), list: vi.fn(), get: vi.fn(), updateStatus: vi.fn() } }));
 vi.mock('../services/postingService', () => ({ postingService: { list: vi.fn(), dashboard: vi.fn() } }));
-vi.mock('../services/profileService', async (orig) => {
-  const real = await orig();
-  return { ...real, studentService: { ...real.studentService, getDashboard: vi.fn() } };
-});
 
 import { authService } from '../services/authService';
 import { applicationService } from '../services/applicationService';
 import { postingService } from '../services/postingService';
-import { studentService } from '../services/profileService';
 import { AuthProvider } from '../contexts/AuthContext';
 import AppRoutes from '../routes/AppRoutes';
 import StatusTimeline from '../components/applications/StatusTimeline';
@@ -267,14 +262,6 @@ describe('employer: applicant review and status change', () => {
 });
 
 describe('dashboard links into tracking', () => {
-  it('student statistic cards open the matching filtered list', async () => {
-    studentService.getDashboard.mockResolvedValue({ stats: { openInternships: 1, openJobs: 1, totalApplications: 3, pending: 1, shortlisted: 1, accepted: 1, rejected: 0 }, recentlyPosted: [], recommended: [], upcomingDeadlines: [], profileHints: { skillCount: 0, hasEducation: false, hasResume: false } });
-    renderAt('/student/dashboard', 'student');
-    const overview = await screen.findByRole('region', { name: 'Overview' });
-    expect(within(overview).getByText('Applications submitted').closest('a')).toHaveAttribute('href', '/student/applications');
-    expect(within(overview).getByText('Shortlisted').closest('a')).toHaveAttribute('href', '/student/applications?status=shortlisted');
-    expect(within(overview).getByText('Rejected').closest('a')).toHaveAttribute('href', '/student/applications?status=rejected');
-  });
   it('employer recent applications link to the review page', async () => {
     postingService.dashboard.mockResolvedValue({ stats: { totalJobPostings: 1, totalInternshipPostings: 1, activePostings: 1, closedPostings: 0, draftPostings: 0, totalApplications: 1, pending: 1, shortlisted: 0, accepted: 0, rejected: 0 }, recentApplications: [{ id: 11, reference: 'CIJ-1', status: 'pending', appliedAt: iso(1), jobId: 5, jobTitle: 'Web Intern', studentName: 'Ben Lim' }] });
     renderAt('/employer/dashboard', 'employer');

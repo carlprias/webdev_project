@@ -9,7 +9,6 @@ export const adminService = {
   updateUser: (id, payload) => data(api.put(`/admin/users/${id}`, payload)),
   setStatus: (id, status) => data(api.patch(`/admin/users/${id}/status`, { status })),
   setRole: (id, role, organizationName) => data(api.patch(`/admin/users/${id}/role`, { role, organizationName })),
-  setVerification: (id, emailVerified) => data(api.patch(`/admin/users/${id}/verification`, { emailVerified })),
   employerApplications: (status = 'pending') => data(api.get('/admin/employer-applications', { params: { status } })),
   reviewEmployerApplication: (id, decision, note = '') => data(api.patch(`/admin/employer-applications/${id}`, { decision, note })),
 

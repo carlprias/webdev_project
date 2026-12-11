@@ -14,7 +14,12 @@ vi.mock('../services/profileService', async (orig) => {
   };
 });
 vi.mock('../services/adminService', () => ({
-  adminService: { listUsers: vi.fn(), getUser: vi.fn(), createUser: vi.fn(), updateUser: vi.fn(), setStatus: vi.fn(), setRole: vi.fn(), setVerification: vi.fn() },
+  adminService: { listUsers: vi.fn(), getUser: vi.fn(), createUser: vi.fn(), updateUser: vi.fn(), setStatus: vi.fn(), setRole: vi.fn() },
+}));
+vi.mock('../services/philippineLocationService', () => ({
+  listProvinces: vi.fn().mockResolvedValue([{ code: 'P1', name: 'Test Province', parentType: 'province' }]),
+  listCities: vi.fn().mockResolvedValue([{ code: 'C1', name: 'Test City' }]),
+  listBarangays: vi.fn().mockResolvedValue([{ code: 'B1', name: 'Test Barangay' }]),
 }));
 
 import { authService } from '../services/authService';
@@ -22,6 +27,7 @@ import { studentService, employerService, accountService } from '../services/pro
 import { adminService } from '../services/adminService';
 import { AuthProvider } from '../contexts/AuthContext';
 import AppRoutes from '../routes/AppRoutes';
+import { calculateAge } from '../utils/validation';
 
 const mkUser = (role, id = 7) => ({
   id, firstName: 'Ana', lastName: 'Cruz', middleName: null, email: 'ana@example.com', role,
@@ -48,6 +54,7 @@ describe('student profile page', () => {
     await u.click(screen.getByRole('button', { name: 'Add education' }));
     await u.type(screen.getByLabelText('School or institution'), 'Campus University');
     await u.click(screen.getByRole('button', { name: 'Save profile' }));
+    await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save profile' }));
 
     await waitFor(() => expect(studentService.updateProfile).toHaveBeenCalled());
     const payload = studentService.updateProfile.mock.calls[0][0];
@@ -62,6 +69,7 @@ describe('student profile page', () => {
     renderAt('/student/profile', 'student');
     const u = userEvent.setup();
     await u.click(await screen.findByRole('button', { name: 'Save profile' }));
+    await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save profile' }));
     expect(await screen.findByText('School or institution is required.')).toBeInTheDocument();
     expect(screen.getByText('Please correct the highlighted fields.')).toBeInTheDocument();
   });
@@ -92,6 +100,7 @@ describe('employer organization profile', () => {
     expect(employerService.updateProfile).not.toHaveBeenCalled();
     await u.type(name, 'Acme Careers');
     await u.click(screen.getByRole('button', { name: 'Save organization' }));
+    await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save organization' }));
     expect(await screen.findByText('Organization profile saved.')).toBeInTheDocument();
   });
 });
@@ -120,8 +129,8 @@ describe('account settings', () => {
 
 describe('admin user management', () => {
   const rows = [
-    { id: 7, firstName: 'Ana', lastName: 'Cruz', email: 'ana@example.com', role: 'admin', accountStatus: 'active', emailVerified: true, organizationName: null, createdAt: '2026-01-01T00:00:00Z' },
-    { id: 8, firstName: 'Ben', lastName: 'Lim', email: 'ben@example.com', role: 'student', accountStatus: 'active', emailVerified: true, organizationName: null, createdAt: '2026-01-02T00:00:00Z' },
+    { id: 7, firstName: 'Ana', lastName: 'Cruz', email: 'ana@example.com', role: 'admin', accountStatus: 'active', organizationName: null, createdAt: '2026-01-01T00:00:00Z' },
+    { id: 8, firstName: 'Ben', lastName: 'Lim', email: 'ben@example.com', role: 'student', accountStatus: 'active', organizationName: null, createdAt: '2026-01-02T00:00:00Z' },
   ];
   const detail = (r) => ({ ...r, middleName: null, address: '2 Side St', city: 'CDO', contactNumber: '09170000000', sex: 'male', gender: 'man', age: 22, lastLoginAt: null });
 
@@ -145,21 +154,24 @@ describe('admin user management', () => {
     const row = (await within(await screen.findByRole('table')).findByText('Ben Lim')).closest('tr');
     await u.click(within(row).getByRole('button', { name: 'Manage' }));
     const dialog = await screen.findByRole('dialog');
-    await u.selectOptions(await within(dialog).findByLabelText('Account status'), 'suspended');
-    await u.click(within(dialog).getByRole('button', { name: 'Apply status' }));
+    await u.click(within(dialog).getByRole('button', { name: 'Suspend' }));
+    const dialogs = await screen.findAllByRole('dialog');
+    await u.click(within(dialogs.at(-1)).getByRole('button', { name: 'Suspend' }));
     await waitFor(() => expect(adminService.setStatus).toHaveBeenCalledWith(8, 'suspended'));
   });
 
-  it('locks status, role and verification controls on the admin\'s own account', async () => {
+  it('locks status and role controls on the admin\'s own account', async () => {
     renderAt('/admin/users', 'admin', 7);
     const u = userEvent.setup();
     const row = (await within(await screen.findByRole('table')).findByText('Ana Cruz')).closest('tr');
     await u.click(within(row).getByRole('button', { name: 'Manage' }));
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText(/This is your own account/)).toBeInTheDocument();
-    expect(within(dialog).getByLabelText('Account status')).toBeDisabled();
-    expect(within(dialog).getByLabelText('Account role')).toBeDisabled();
-    expect(within(dialog).getByRole('button', { name: 'Mark as unverified' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Activate' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Deactivate' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Suspend' })).toBeDisabled();
+    expect(within(dialog).queryByText('Account role')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/Email verified/i)).toBeNull();
   });
 
   it('creates a staff/employer account with a locked role and no password field', async () => {
@@ -170,8 +182,47 @@ describe('admin user management', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByLabelText(/password/i)).toBeNull();
     expect(within(dialog).queryByLabelText('Account type')).toBeNull();
+    expect(within(dialog).queryByLabelText('Gender')).toBeNull();
+    expect(within(dialog).getByLabelText('Date of birth')).toBeInTheDocument();
     await u.click(within(dialog).getByRole('button', { name: 'Create account' }));
     expect(await within(dialog).findByText('Organization or office name is required.')).toBeInTheDocument();
     expect(adminService.createUser).not.toHaveBeenCalled();
+  });
+
+  it('calculates age from birth date and submits dropdown address fields without gender', async () => {
+    adminService.createUser.mockResolvedValue({ message: 'ok', user: detail(rows[1]) });
+    renderAt('/admin/employers', 'admin', 7);
+    const u = userEvent.setup();
+    await u.click(await screen.findByRole('button', { name: 'Create staff/employer' }));
+    const dialog = await screen.findByRole('dialog');
+
+    await u.type(within(dialog).getByLabelText('First name'), 'Nina');
+    await u.type(within(dialog).getByLabelText('Last name'), 'Lopez');
+    await u.type(within(dialog).getByLabelText('Date of birth'), '1990-01-01');
+    expect(within(dialog).getByLabelText('Age')).toHaveValue(calculateAge('1990-01-01'));
+    await u.selectOptions(within(dialog).getByLabelText('Sex'), 'female');
+    await u.selectOptions(within(dialog).getByLabelText('Province'), 'P1');
+    await waitFor(() => expect(within(dialog).getByLabelText('City/Municipality')).not.toBeDisabled());
+    await u.selectOptions(within(dialog).getByLabelText('City/Municipality'), 'C1');
+    await waitFor(() => expect(within(dialog).getByLabelText('Barangay')).not.toBeDisabled());
+    await u.selectOptions(within(dialog).getByLabelText('Barangay'), 'B1');
+    await u.type(within(dialog).getByLabelText('Contact number'), '09171234567');
+    await u.type(within(dialog).getByLabelText('Email address'), 'nina@example.com');
+    await u.type(within(dialog).getByLabelText('Organization or office name'), 'Campus Office');
+    await u.click(within(dialog).getByRole('button', { name: 'Create account' }));
+
+    await waitFor(() => expect(adminService.createUser).toHaveBeenCalled());
+    const payload = adminService.createUser.mock.calls[0][0];
+    expect(payload).toMatchObject({
+      dateOfBirth: '1990-01-01',
+      age: calculateAge('1990-01-01'),
+      sex: 'female',
+      province: 'Test Province',
+      city: 'Test City',
+      barangay: 'Test Barangay',
+      role: 'employer',
+      organizationName: 'Campus Office',
+    });
+    expect(payload).not.toHaveProperty('gender');
   });
 });

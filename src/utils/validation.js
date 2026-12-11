@@ -20,6 +20,7 @@ const ageOnDate = (dateOfBirth, today = localToday()) => {
   const [currentYear, currentMonth, currentDay] = today.split('-').map(Number);
   return currentYear - year - (currentMonth < month || (currentMonth === month && currentDay < day) ? 1 : 0);
 };
+export const calculateAge = ageOnDate;
 
 export function validateRegistration(f, { requireGender = true } = {}) {
   const e = {};

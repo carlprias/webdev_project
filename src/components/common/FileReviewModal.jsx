@@ -11,8 +11,19 @@ export default function FileReviewModal({ title, url, file, fileName = '', onClo
     const load = async () => {
       try {
         const blob = file || (await api.get(url, { responseType: 'blob' })).data;
-        objectUrl = URL.createObjectURL(blob);
-        if (active) setState({ url: objectUrl, type: blob.type || '', loading: false, error: '' });
+        if (typeof URL.createObjectURL === 'function') {
+          objectUrl = URL.createObjectURL(blob);
+          if (active) setState({ url: objectUrl, type: blob.type || '', loading: false, error: '' });
+        } else {
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (active) setState({ url: String(reader.result || ''), type: blob.type || '', loading: false, error: '' });
+          };
+          reader.onerror = () => {
+            if (active) setState({ url: '', type: '', loading: false, error: 'This file could not be loaded for review.' });
+          };
+          reader.readAsDataURL(blob);
+        }
       } catch {
         if (active) setState({ url: '', type: '', loading: false, error: 'This file could not be loaded for review.' });
       }

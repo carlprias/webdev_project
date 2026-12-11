@@ -15,8 +15,6 @@ const otpBlock = (otp) =>
   `<p style="font-size:32px;letter-spacing:8px;font-weight:bold;margin:20px 0;color:#2457d6;">${esc(otp)}</p>`;
 
 const OTP_COPY = {
-  registration: { subject: 'Verify your email address', title: 'Verify your email', lead: 'Enter this code to finish creating your account.' },
-  login: { subject: 'Your sign-in code', title: 'Your sign-in code', lead: 'Enter this code to finish signing in.' },
   password_reset: { subject: 'Your password reset code', title: 'Reset your password', lead: 'Enter this code to continue resetting your password.' },
 };
 
@@ -38,7 +36,7 @@ function passwordChangedEmail(firstName) {
 }
 
 function accountCreatedEmail(firstName, role, clientUrl) {
-  const label = role === 'admin' ? 'administrator' : 'staff/employer';
+  const label = role === 'admin' ? 'administrator' : role === 'student' ? 'student' : 'staff/employer';
   const html = layout('Your account is ready',
     `<p>Hi ${esc(firstName)},</p><p>An administrator created a ${label} account for you on the Campus Internship and Job Portal.</p>
      <p>To choose your password, open the sign-in page, select <strong>Forgot password?</strong> and enter this email address. We will send you a verification code.</p>

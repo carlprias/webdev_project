@@ -47,7 +47,8 @@ export default function OpportunityDetails({ id, basePath }) {
   const deadline = deadlineInfo(job.deadline, job.status);
   const isStudent = user?.role === 'student';
   const canResubmit = isStudent && job.status === 'open' && !!job.application?.resubmissionAllowed;
-  const canApply = isStudent && job.status === 'open' && (!job.application || canResubmit);
+  const isOwnOrganization = !!job.ownOrganization;
+  const canApply = isStudent && job.status === 'open' && !isOwnOrganization && (!job.application || canResubmit);
   const facts = [
     ['Location', job.workLocation],
     ['Employment type', EMPLOYMENT_LABELS[job.employmentType]],
@@ -89,6 +90,7 @@ export default function OpportunityDetails({ id, basePath }) {
           <Link className="btn btn-primary" to={`/student/opportunities/${job.id}/apply`}>{canResubmit ? 'Resubmit application' : 'Apply now'}</Link>
         </div>
       )}
+      {isStudent && isOwnOrganization && <Alert type="info">You cannot apply to your own organization’s posting.</Alert>}
       {!user && job.status === 'open' && (
         <div className="card cta-inline">
           <p style={{ margin: 0 }}>Sign in or create a student account to apply.</p>

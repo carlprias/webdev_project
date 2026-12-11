@@ -29,6 +29,9 @@ export default function ApplyPage() {
 
   const { job } = state;
   const back = <Link className="btn btn-primary" to={`${BASE}/${job.id}`}>Back to the opportunity</Link>;
+  if (job.ownOrganization) {
+    return <div className="empty-state"><h1>You cannot apply to your own organization</h1><p className="muted">Employer accounts cannot submit applications to postings owned by their company.</p>{back}</div>;
+  }
 
   if (job.status !== 'open') {
     return <div className="empty-state"><h1>Applications are closed</h1><p className="muted">This posting is no longer accepting applications.</p>{back}</div>;

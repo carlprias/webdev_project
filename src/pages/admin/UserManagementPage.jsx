@@ -16,7 +16,6 @@ import { ROLE_LABELS } from '../../utils/roles';
 const STATUS_FILTERS = [
   { value: '', label: 'All statuses' },
   { value: 'active', label: 'Active' },
-  { value: 'pending_verification', label: 'Pending verification' },
   { value: 'deactivated', label: 'Deactivated' },
   { value: 'suspended', label: 'Suspended' },
 ];

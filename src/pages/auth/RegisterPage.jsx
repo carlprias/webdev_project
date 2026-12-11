@@ -22,7 +22,6 @@ export default function RegisterPage() {
   const [form, setForm] = useState(INITIAL);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
-  const [pendingEmail, setPendingEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [closed, setClosed] = useState(false);
   const [provinces, setProvinces] = useState([]);
@@ -112,7 +111,6 @@ export default function RegisterPage() {
   const submit = async (e) => {
     e.preventDefault();
     setFormError('');
-    setPendingEmail('');
     const found = validateRegistration(form, { requireGender: false });
     setErrors(found);
     if (Object.keys(found).length) {
@@ -122,11 +120,10 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       const res = await authService.register(form);
-      navigate('/verify-email', { state: { email: res.email, expiresInSeconds: res.expiresInSeconds, resendAvailableInSeconds: res.resendAvailableInSeconds } });
+      navigate('/login', { replace: true, state: { notice: res.message || 'Account created. You can now sign in.' } });
     } catch (err) {
       const parsed = parseApiError(err);
       if (parsed.code === 'REGISTRATION_CLOSED') setClosed(true);
-      if (parsed.code === 'EMAIL_PENDING_VERIFICATION') setPendingEmail(form.email.trim().toLowerCase());
       setFormError(parsed.message);
       setErrors((er) => ({ ...er, ...parsed.fieldErrors, ...(parsed.code === 'EMAIL_EXISTS' ? { email: parsed.data.email } : {}) }));
     } finally {
@@ -142,9 +139,6 @@ export default function RegisterPage() {
         <Alert type="info">New student registration is currently closed. Please contact the campus office. If you already have an account, <Link to="/login">sign in</Link>.</Alert>
       ) : null}
       <Alert type="error">{closed ? '' : formError}</Alert>
-      {pendingEmail && (
-        <p><Button variant="secondary" small onClick={() => navigate('/verify-email', { state: { email: pendingEmail } })}>Verify this email</Button></p>
-      )}
       <form onSubmit={submit} noValidate hidden={closed}>
         <h2 className="form-section-title">Personal information</h2>
         {locationError && (
@@ -167,7 +161,7 @@ export default function RegisterPage() {
 
         <h2 className="form-section-title">Account information</h2>
         <div className="form-grid">
-          <TextField className="span-2" label="Email address" type="email" autoComplete="email" hint="We will send a verification code to this address." value={form.email} onChange={update('email')} error={errors.email} />
+          <TextField className="span-2" label="Email address" type="email" autoComplete="email" value={form.email} onChange={update('email')} error={errors.email} />
           <PasswordField label="Password" autoComplete="new-password" showStrength hint="8+ characters with upper and lower case, a number and a symbol." value={form.password} onChange={update('password')} error={errors.password} />
           <PasswordField label="Confirm password" autoComplete="new-password" value={form.confirmPassword} onChange={update('confirmPassword')} error={errors.confirmPassword} />
         </div>

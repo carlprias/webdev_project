@@ -15,14 +15,11 @@ exports.create = asyncHandler(async (req, res) => {
   res.status(201).json({ message: 'Account created. The user was emailed instructions to set a password.', user });
 });
 exports.update = asyncHandler(async (req, res) => {
-  res.json({ message: 'User updated.', user: await admin.updateUser(req.user, id(req), v.validatePersonalInfo(req.body), req.ip) });
+  res.json({ message: 'User updated.', user: await admin.updateUser(req.user, id(req), v.validateAdminUserInfo(req.body), req.ip) });
 });
 exports.setStatus = asyncHandler(async (req, res) => {
   res.json({ message: 'Account status updated.', user: await admin.setStatus(req.user, id(req), req.body?.status, req.ip) });
 });
 exports.setRole = asyncHandler(async (req, res) => {
   res.json({ message: 'Role updated. The user must sign in again.', user: await admin.setRole(req.user, id(req), req.body?.role, req.body?.organizationName, req.ip) });
-});
-exports.setVerification = asyncHandler(async (req, res) => {
-  res.json({ message: 'Verification status updated.', user: await admin.setVerification(req.user, id(req), req.body?.emailVerified, req.ip) });
 });

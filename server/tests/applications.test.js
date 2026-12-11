@@ -28,6 +28,8 @@ function apply(who, jobId, o = {}) {
   const f = new FormData();
   f.append('jobPostingId', String(jobId));
   f.append('resumeSource', o.resumeSource || 'profile');
+  f.append('selfieConsent', o.selfieConsent === undefined ? 'true' : String(o.selfieConsent));
+  f.append('selfie', o.selfieBlob || pngBlob(), o.selfieName || 'applicant.png');
   if (o.coverLetter !== undefined) f.append('coverLetter', o.coverLetter);
   if (o.additionalInformation !== undefined) f.append('additionalInformation', o.additionalInformation);
   if (o.resumeSource === 'upload') f.append('resume', o.resumeBlob || pdfBlob('uploaded resume'), o.resumeName || 'my-resume.pdf');
@@ -74,6 +76,11 @@ after(async () => {
   await pool.end();
 });
 
+test('employer accounts cannot submit applications to their own postings', async () => {
+  const r = await apply('emp', job.main);
+  assert.equal(r.status, 403);
+});
+
 test('submitting with the profile resume: reference, pending status, stored documents, history and audit', async () => {
   const before = appFileCount();
   const r = await apply('s1', job.main, {
@@ -85,7 +92,7 @@ test('submitting with the profile resume: reference, pending status, stored docu
   assert.match(a.reference, /^CIJ-\d{4}-[A-HJ-NP-Z2-9]{6}$/);
   assert.equal(a.status, 'pending');
   assert.equal(a.job.title, `P6 ${stamp} Main`);
-  assert.deepEqual(a.documents.map((d) => [d.name, d.type]), [['endorsement.pdf', 'School endorsement letter'], ['id.png', 'Other']]);
+  assert.deepEqual(a.documents.map((d) => [d.name, d.type]), [['endorsement.pdf', 'School endorsement letter'], ['id.png', 'Other'], ['applicant.png', 'Applicant selfie']]);
   assert.equal(JSON.stringify(r.json).includes('applications/'), false, 'no storage paths in the response');
   ids.appMain = a.id; ids.refMain = a.reference;
 
@@ -98,7 +105,7 @@ test('submitting with the profile resume: reference, pending status, stored docu
   const profileResume = (await query('SELECT resume_path FROM student_profiles WHERE user_id=$1', [ids.s1])).rows[0].resume_path;
   assert.match(row.resume_path, /^applications\//);
   assert.notEqual(row.resume_path, profileResume, 'the application keeps its own copy of the resume');
-  assert.equal(appFileCount() - before, 3, 'resume copy + 2 documents are on disk');
+  assert.equal(appFileCount() - before, 4, 'resume copy + 2 documents + selfie are on disk');
   for (const p of [row.resume_path, ...(await query('SELECT document_path FROM application_documents WHERE application_id=$1', [a.id])).rows.map((x) => x.document_path)]) {
     assert.ok(fs.existsSync(path.join(config.uploadDir, p)), p);
   }
@@ -120,6 +127,13 @@ test('submitting with a newly uploaded resume', async () => {
 test('required items are enforced and nothing is saved or left on disk when validation fails', async () => {
   const filesBefore = appFileCount();
   const err = async (o, check, jobId = job.main) => { const r = await apply('s3', jobId, o); assert.equal(r.status, 400, JSON.stringify(r.json)); check(r.json); };
+
+  const missingSelfie = await srv.api('/applications', {
+    cookies: jar.s3,
+    form: (() => { const f = new FormData(); f.append('jobPostingId', String(job.plain)); f.append('resumeSource', 'upload'); f.append('resume', pdfBlob('resume'), 'resume.pdf'); f.append('selfieConsent', 'true'); return f; })(),
+  });
+  assert.equal(missingSelfie.status, 400);
+  assert.ok(missingSelfie.json.errors.selfie);
 
   await err({}, (j) => assert.ok(j.errors.resume), job.plain);                                    // profile has no resume
   await err({ resumeSource: 'upload', coverLetter: 'hi' }, (j) => assert.match(j.errors.documents, /School endorsement letter/));

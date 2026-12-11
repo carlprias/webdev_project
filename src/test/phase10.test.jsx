@@ -13,6 +13,11 @@ vi.mock('../services/profileService', async (orig) => {
   const real = await orig();
   return {
     ...real,
+    employerApplicationService: {
+      ...real.employerApplicationService,
+      mine: vi.fn(),
+      submit: vi.fn(),
+    },
     studentService: {
       ...real.studentService,
       getProfile: vi.fn(), getDashboard: vi.fn(), listSaved: vi.fn(), saveJob: vi.fn(), unsaveJob: vi.fn(),
@@ -20,12 +25,16 @@ vi.mock('../services/profileService', async (orig) => {
     },
   };
 });
+vi.mock('../services/philippineLocationService', () => ({
+  listProvinces: vi.fn().mockResolvedValue([{ code: 'P1', name: 'Test Province', parentType: 'province' }]),
+  listCities: vi.fn().mockResolvedValue([{ code: 'C1', name: 'Test City' }]),
+}));
 
 import { authService } from '../services/authService';
 import { jobService } from '../services/jobService';
 import { organizationService } from '../services/organizationService';
 import { applicationService } from '../services/applicationService';
-import { studentService } from '../services/profileService';
+import { employerApplicationService, studentService } from '../services/profileService';
 import { AuthProvider } from '../contexts/AuthContext';
 import AppRoutes from '../routes/AppRoutes';
 import JobCard from '../components/jobs/JobCard';
@@ -52,7 +61,6 @@ beforeEach(() => {
   authService.publicSettings.mockResolvedValue({ registrationEnabled: true });
   studentService.getProfile.mockResolvedValue({ profile: { hasResume: true, skills: [], educationalBackground: [], workExperience: [], certifications: [] } });
   studentService.listDocuments.mockResolvedValue({ documents: [], limit: 20 });
-  studentService.getDashboard.mockResolvedValue({ stats: { savedJobs: 3 }, recentlyPosted: [], recommended: [], upcomingDeadlines: [], profileHints: {} });
 });
 
 describe('SaveButton', () => {
@@ -297,16 +305,75 @@ describe('organizations', () => {
   });
 });
 
+describe('employer registration', () => {
+  it('uses province and city selectors with a street field for the company address', async () => {
+    employerApplicationService.mine.mockResolvedValue({ application: null });
+    employerApplicationService.submit.mockResolvedValue({ application: { organizationName: 'Acme Office', status: 'pending' } });
+    const user = userEvent.setup();
+    renderAt('/student/employer-site/register');
+
+    const province = await screen.findByLabelText('Province');
+    await user.selectOptions(province, 'P1');
+    await waitFor(() => expect(within(screen.getByLabelText('City/Municipality')).getByRole('option', { name: 'Test City' })).toBeInTheDocument());
+    await user.selectOptions(screen.getByLabelText('City/Municipality'), 'C1');
+    expect(screen.queryByLabelText('Barangay')).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Building/Unit, Street'), 'Building 2, 123 Main Street');
+    await user.type(screen.getByLabelText('Company or business name'), 'Acme Office');
+    await user.type(screen.getByLabelText('Business industry or category'), 'Technology');
+    await user.type(screen.getByLabelText('Company description'), 'We hire campus interns.');
+    await user.click(screen.getByRole('button', { name: 'Submit for verification' }));
+
+    await waitFor(() => expect(employerApplicationService.submit).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationAddress: 'Building 2, 123 Main Street, Test City, Test Province' }),
+      null
+    ));
+  });
+});
+
 describe('navigation, dashboard and public pages', () => {
-  it('students get the new links and the dashboard shows the saved count', async () => {
+  it('students land on Browse opportunities and have no dashboard navigation item', async () => {
+    jobService.list.mockResolvedValue({ jobs: [], pagination: pg(0) });
     renderAt('/student/dashboard');
     const nav = await screen.findByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'Browse opportunities' })).toHaveAttribute('href', '/student/opportunities');
+    expect(within(nav).queryByRole('link', { name: 'Dashboard' })).toBeNull();
     for (const l of ['Saved opportunities', 'Organizations', 'My documents']) expect(within(nav).getByText(l)).toBeInTheDocument();
-    await screen.findByRole('heading', { name: /Welcome, Ana/ });
-    const links = screen.getAllByRole('link', { name: /Saved opportunities/ });
-    expect(links.length).toBeGreaterThanOrEqual(2); // sidebar link and dashboard card
-    expect(links.every((a) => a.getAttribute('href') === '/student/saved')).toBe(true);
-    expect(screen.getByText('3')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Browse opportunities' })).toBeInTheDocument();
+    expect(studentService.getDashboard).not.toHaveBeenCalled();
+  });
+  it('updates the job details when a recommendation is selected and supports dismissing it', async () => {
+    const first = card({ id: 5, saved: false, salaryOrAllowance: 'PHP 250/day' });
+    const second = card({ id: 6, title: 'Design Intern', saved: false });
+    jobService.list.mockResolvedValue({ jobs: [first, second], pagination: pg(2) });
+    jobService.get.mockImplementation(async (id) => ({ job: fullJob({ id, title: id === 6 ? 'Design Intern' : 'Web Intern' }) }));
+    studentService.getProfile.mockResolvedValue({ profile: { hasResume: false, skills: [], educationalBackground: [], workExperience: [], certifications: [] } });
+    renderAt('/student/opportunities');
+
+    const welcome = await screen.findByRole('heading', { name: 'Welcome back, Ana' });
+    const searchBar = screen.getByRole('search');
+    expect(welcome.closest('.student-welcome-card').compareDocumentPosition(searchBar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(await screen.findByText('You haven’t uploaded a resume yet')).toBeInTheDocument();
+    const firstDetail = await screen.findByRole('article', { name: 'Web Intern details' });
+    expect(within(firstDetail).getByRole('heading', { name: 'Web Intern' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'View details: Design Intern' }));
+    const secondDetail = await screen.findByRole('article', { name: 'Design Intern details' });
+    expect(within(secondDetail).getByRole('heading', { name: 'Design Intern' })).toBeInTheDocument();
+    expect(within(secondDetail).getByRole('link', { name: 'Apply now' })).toHaveAttribute('href', '/student/opportunities/6/apply');
+
+    expect(within(secondDetail).queryByRole('button', { name: /Dismiss recommendation|Share/ })).not.toBeInTheDocument();
+  });
+  it('filters opportunities by keyword and location without navigating away', async () => {
+    jobService.list.mockResolvedValue({ jobs: [card({ saved: false })], pagination: pg(1) });
+    jobService.get.mockResolvedValue({ job: fullJob() });
+    renderAt('/student/opportunities');
+    await screen.findByRole('article', { name: 'Web Intern details' });
+
+    await userEvent.type(screen.getByPlaceholderText('Job title, keywords, or company'), 'designer');
+    await userEvent.type(screen.getByPlaceholderText('City, state, ZIP code, or remote'), 'Cagayan de Oro');
+    await userEvent.click(screen.getByRole('button', { name: 'Find jobs' }));
+
+    await waitFor(() => expect(jobService.list).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'designer', location: 'Cagayan de Oro', limit: 10 })));
+    expect(screen.getByRole('heading', { name: 'Jobs for you' })).toBeInTheDocument();
   });
   it('visitors get the Organizations link, and the footer links to Help and Privacy', async () => {
     jobService.list.mockResolvedValue({ jobs: [], pagination: pg(0) });

@@ -11,6 +11,8 @@ import { ROLE_LABELS, dashboardFor } from '../utils/roles';
 function NavIcon({ name }) {
   const props = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
   switch (name) {
+    case 'check':
+      return <svg {...props}><circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16.5 9" /></svg>;
     case 'dashboard':
       return <svg {...props}><rect x="3" y="3" width="7" height="9" rx="1" /><rect x="14" y="3" width="7" height="5" rx="1" /><rect x="14" y="12" width="7" height="9" rx="1" /><rect x="3" y="16" width="7" height="5" rx="1" /></svg>;
     case 'search':
@@ -46,7 +48,6 @@ function NavIcon({ name }) {
 
 const NAV = {
   student: [
-    { to: '/student/dashboard', label: 'Dashboard', icon: 'dashboard' },
     { to: '/student/opportunities', label: 'Browse opportunities', icon: 'search' },
     { to: '/student/saved', label: 'Saved opportunities', icon: 'bookmark' },
     { to: '/student/organizations', label: 'Organizations', icon: 'building' },
@@ -120,7 +121,7 @@ export default function DashboardLayout() {
   const activeRole = location.pathname.startsWith('/employer/') && (user.roles || []).includes('employer') ? 'employer' : user.role;
   const navItems = [...(NAV[activeRole] || [])];
   if (activeRole === 'student' && (user.roles || []).includes('employer')) navItems.push({ to: '/employer/dashboard', label: 'Employer Dashboard', icon: 'building' });
-  if (activeRole === 'employer' && (user.roles || []).includes('student')) navItems.push({ to: '/student/dashboard', label: 'Student Dashboard', icon: 'cap', highlight: true });
+  if (activeRole === 'employer' && (user.roles || []).includes('student')) navItems.push({ to: '/student/opportunities', label: 'Browse opportunities', icon: 'cap', highlight: true });
 
   const signOut = async () => {
     setSigningOut(true);

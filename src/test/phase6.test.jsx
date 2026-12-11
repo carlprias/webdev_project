@@ -3,13 +3,13 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
-vi.mock('../services/authService', () => ({ authService: { me: vi.fn(), logout: vi.fn(), login: vi.fn(), verifyLoginOtp: vi.fn(), resendOtp: vi.fn() } }));
+vi.mock('../services/authService', () => ({ authService: { me: vi.fn(), logout: vi.fn(), login: vi.fn(), resendOtp: vi.fn() } }));
 vi.mock('../services/jobService', () => ({ jobService: { list: vi.fn(), get: vi.fn() } }));
 vi.mock('../services/postingService', () => ({ postingService: { dashboard: vi.fn().mockResolvedValue({ stats: { totalJobPostings: 0, totalInternshipPostings: 0, activePostings: 0, closedPostings: 0, draftPostings: 0, totalApplications: 0, pending: 0, shortlisted: 0, accepted: 0, rejected: 0 }, recentApplications: [] }) } }));
 vi.mock('../services/applicationService', () => ({ applicationService: { submit: vi.fn() } }));
 vi.mock('../services/profileService', async (orig) => {
   const real = await orig();
-  return { ...real, studentService: { ...real.studentService, getProfile: vi.fn(), getDashboard: vi.fn() } };
+  return { ...real, studentService: { ...real.studentService, getProfile: vi.fn() } };
 });
 
 import { authService } from '../services/authService';
@@ -18,7 +18,7 @@ import { applicationService } from '../services/applicationService';
 import { studentService } from '../services/profileService';
 import { AuthProvider } from '../contexts/AuthContext';
 import AppRoutes from '../routes/AppRoutes';
-import { buildApplicationFormData, checkFile, missingRequiredDocuments } from '../utils/applications';
+import { buildApplicationFormData, checkFile, checkSelfieFile, normalizeSelfieFile, missingRequiredDocuments } from '../utils/applications';
 
 const student = { id: 7, firstName: 'Ana', lastName: 'Cruz', middleName: null, email: 'a@x.com', role: 'student', address: 'x', city: 'y', contactNumber: '0917', sex: 'female', gender: 'woman', age: 21 };
 const iso = (o) => { const d = new Date(); d.setDate(d.getDate() + o); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -34,6 +34,7 @@ const renderAt = (entry, user = student) => {
   return render(<MemoryRouter initialEntries={[entry]}><AuthProvider><AppRoutes /></AuthProvider></MemoryRouter>);
 };
 const pdf = (name = 'letter.pdf') => new File(['%PDF-1.4'], name, { type: 'application/pdf' });
+const selfie = (name = 'applicant.jpg') => new File(['selfie'], name, { type: 'image/jpeg' });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -55,6 +56,16 @@ describe('application helpers', () => {
     const big = new File(['x'], 'big.pdf'); Object.defineProperty(big, 'size', { value: 6 * 1024 * 1024 });
     expect(checkFile(big)).toMatch(/larger than 5 MB/);
   });
+  it('accepts selfie uploads with an empty or browser-specific image MIME type and normalizes the MIME', () => {
+    const jpg = new File(['jpeg'], 'applicant.jpg', { type: '' });
+    expect(checkSelfieFile(jpg)).toBeNull();
+    expect(normalizeSelfieFile(jpg).type).toBe('image/jpeg');
+    const png = new File(['png'], 'applicant.png', { type: 'application/octet-stream' });
+    expect(checkSelfieFile(png)).toBeNull();
+    expect(normalizeSelfieFile(png).type).toBe('image/png');
+    const big = new File(['x'.repeat(2 * 1024 * 1024 + 1)], 'applicant.jpg', { type: 'image/jpeg' });
+    expect(checkSelfieFile(big)).toMatch(/2 MB or smaller/);
+  });
   it('buildApplicationFormData keeps labels and files aligned, and omits the resume for profile mode', () => {
     const a = pdf('a.pdf'); const b = pdf('b.pdf');
     const f = buildApplicationFormData({ jobId: 5, resumeSource: 'profile', resumeFile: pdf('r.pdf'), coverLetter: 'hi', additionalInformation: '', documents: [{ label: 'X', file: a }, { label: 'Y', file: b }] });
@@ -64,6 +75,18 @@ describe('application helpers', () => {
     expect(f.getAll('documents').map((x) => x.name)).toEqual(['a.pdf', 'b.pdf']);
     const g = buildApplicationFormData({ jobId: 5, resumeSource: 'upload', resumeFile: pdf('r.pdf'), documents: [] });
     expect(g.get('resume').name).toBe('r.pdf');
+  });
+  it('always sends the selfie as a named JPG or PNG multipart file', () => {
+    const photo = selfie('applicant.jpg');
+    const f = buildApplicationFormData({
+      jobId: 5,
+      resumeSource: 'profile',
+      documents: [],
+      selfie: photo,
+      selfieConsent: true,
+    });
+    expect(f.get('selfieConsent')).toBe('true');
+    expect(f.get('selfie').name).toBe('applicant.jpg');
   });
 });
 
@@ -102,9 +125,7 @@ describe('Apply Now on the details page', () => {
   });
   it('after signing in from a public posting, a student lands on that posting in their own area', async () => {
     authService.me.mockRejectedValue({ response: { status: 401, data: {} } });
-    authService.login.mockResolvedValue({ otpRequired: true, expiresInSeconds: 600, resendAvailableInSeconds: 0 });
-    authService.verifyLoginOtp.mockResolvedValue({ user: student, redirectTo: '/student/dashboard' });
-    studentService.getDashboard.mockResolvedValue({ stats: {}, recentlyPosted: [], recommended: [], upcomingDeadlines: [], profileHints: {} });
+    authService.login.mockResolvedValue({ user: student, redirectTo: '/student/opportunities' });
     render(
       <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: { pathname: '/opportunities/5' } } }]}>
         <AuthProvider><AppRoutes /></AuthProvider>
@@ -114,9 +135,6 @@ describe('Apply Now on the details page', () => {
     await u.type(await screen.findByLabelText('Email address'), 'a@x.com');
     await u.type(screen.getByLabelText('Password'), 'x');
     await u.click(screen.getByRole('button', { name: 'Sign in' }));
-    const boxes = await screen.findAllByRole('textbox', { name: /Digit/ });
-    await u.click(boxes[0]); await u.paste('123456');
-    await u.click(screen.getByRole('button', { name: /verify and sign in/i }));
     expect(await screen.findByRole('heading', { name: 'Web Intern' })).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'Apply now' })).toBeInTheDocument();
   });
@@ -150,6 +168,11 @@ describe('application flow', () => {
     expect(await screen.findByText(/requires a cover letter/)).toBeInTheDocument();
     await u.type(screen.getByLabelText('Cover letter'), 'Dear team');
     await u.type(screen.getByLabelText('Additional information (optional)'), 'Free on weekdays');
+    await next(u);
+
+    expect(await screen.findByRole('heading', { name: 'Take a Selfie for Your Application' })).toBeInTheDocument();
+    await u.click(screen.getByLabelText(/I consent to attaching this photo/));
+    await u.upload(screen.getByLabelText(/Upload an existing photo/), selfie());
     await next(u);
 
     expect(await screen.findByRole('heading', { name: 'Review and submit' })).toBeInTheDocument();
@@ -208,6 +231,9 @@ describe('application flow', () => {
     await u.upload(screen.getByLabelText('File'), pdf('tor.pdf'));
     await next(u);
     await next(u);
+    await u.click(await screen.findByLabelText(/I consent to attaching this photo/));
+    await u.upload(await screen.findByLabelText(/Upload an existing photo/), selfie());
+    await next(u);
     expect(await screen.findByText('Transcript: tor.pdf')).toBeInTheDocument();
     expect(screen.getByText('mycv.pdf')).toBeInTheDocument();
     await u.click(screen.getByLabelText(/I confirm/));
@@ -223,6 +249,10 @@ describe('application flow', () => {
     await u.click(await screen.findByRole('button', { name: 'Start application' }));
     await u.click(await screen.findByRole('button', { name: 'Continue' }));
     await u.click(await screen.findByRole('button', { name: 'Continue' }));
+    await u.click(await screen.findByRole('button', { name: 'Continue' }));
+    await u.click(await screen.findByLabelText(/I consent to attaching this photo/));
+    await u.upload(await screen.findByLabelText(/Upload an existing photo/), selfie());
+    await u.click(await screen.findByRole('button', { name: 'Continue' }));
   }
 
   it('shows the server\'s reason and goes back to the right step when submission is rejected', async () => {
@@ -231,7 +261,6 @@ describe('application flow', () => {
     renderAt('/student/opportunities/5/apply');
     const u = userEvent.setup();
     await reachReview(u);
-    await u.click(await screen.findByRole('button', { name: 'Continue' }));
     await u.click(await screen.findByLabelText(/I confirm/));
     await u.click(screen.getByRole('button', { name: 'Submit application' }));
     expect(await screen.findByRole('heading', { name: 'Supporting documents' })).toBeInTheDocument();
@@ -244,7 +273,6 @@ describe('application flow', () => {
     renderAt('/student/opportunities/5/apply');
     const u = userEvent.setup();
     await reachReview(u);
-    await u.click(await screen.findByRole('button', { name: 'Continue' }));
     await u.click(await screen.findByLabelText(/I confirm/));
     await u.click(screen.getByRole('button', { name: 'Submit application' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('You have already applied to this opportunity.');

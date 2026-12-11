@@ -19,7 +19,10 @@ export default function FileUploadField({ label, accept, extensions, maxMB, hint
   const [zoom, setZoom] = useState(1);
   const [horizontal, setHorizontal] = useState(50);
   const [vertical, setVertical] = useState(50);
-  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); if (reviewUrl) URL.revokeObjectURL(reviewUrl); }, [previewUrl, reviewUrl]);
+  useEffect(() => () => {
+    if (previewUrl && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(previewUrl);
+    if (reviewUrl && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(reviewUrl);
+  }, [previewUrl, reviewUrl]);
   useEffect(() => {
     if (!cropImage || !previewUrl || !cropCanvas.current) return;
     const image = new Image();
@@ -35,11 +38,13 @@ export default function FileUploadField({ label, accept, extensions, maxMB, hint
     if (!extensions.includes(ext)) { setError(`Choose a ${extensions.join(', ')} file.`); setFile(null); e.target.value = ''; return; }
     if (f.size > maxMB * 1024 * 1024) { setError(`File is too large. The limit is ${maxMB} MB.`); setFile(null); e.target.value = ''; return; }
     setError('');
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    if (reviewUrl) URL.revokeObjectURL(reviewUrl);
+    if (previewUrl && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(previewUrl);
+    if (reviewUrl && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(reviewUrl);
     setFile(f);
-    if (cropImage) setPreviewUrl(URL.createObjectURL(f));
-    if (allowReviewSelected) setReviewUrl(URL.createObjectURL(f));
+    if (typeof URL.createObjectURL === 'function') {
+      if (cropImage) setPreviewUrl(URL.createObjectURL(f));
+      if (allowReviewSelected) setReviewUrl(URL.createObjectURL(f));
+    }
   };
 
   const submit = async () => {
@@ -51,9 +56,9 @@ export default function FileUploadField({ label, accept, extensions, maxMB, hint
       const message = await onUpload(uploadFile);
       setSuccess(message || 'Uploaded.');
       setFile(null);
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      if (previewUrl && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(previewUrl);
       setPreviewUrl('');
-      if (reviewUrl) URL.revokeObjectURL(reviewUrl);
+      if (reviewUrl && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(reviewUrl);
       setReviewUrl('');
       if (input.current) input.current.value = '';
     } catch (err) {

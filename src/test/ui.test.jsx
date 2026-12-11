@@ -5,23 +5,16 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 vi.mock('../services/authService', () => ({
   authService: {
-    me: vi.fn(), login: vi.fn(), verifyLoginOtp: vi.fn(), register: vi.fn(), resendOtp: vi.fn(),
-    verifyRegistration: vi.fn(), forgotPassword: vi.fn(), logout: vi.fn(), publicSettings: vi.fn().mockResolvedValue({ registrationEnabled: true }),
+    me: vi.fn(), login: vi.fn(), register: vi.fn(), resendOtp: vi.fn(),
+    forgotPassword: vi.fn(), logout: vi.fn(), publicSettings: vi.fn().mockResolvedValue({ registrationEnabled: true }),
   },
 }));
-
-vi.mock('../services/profileService', async (orig) => {
-  const real = await orig();
-  return {
-    ...real,
-    studentService: {
-      ...real.studentService,
-      getDashboard: vi.fn().mockResolvedValue({
-        stats: { openInternships: 0, openJobs: 0, totalApplications: 0, pending: 0, shortlisted: 0, accepted: 0, rejected: 0 },
-        recentlyPosted: [], recommended: [], upcomingDeadlines: [], profileHints: { skillCount: 0, hasEducation: false, hasResume: false },
-      }),
-    },
-  };
+vi.mock('../services/jobService', () => ({
+  jobService: { list: vi.fn().mockResolvedValue({ jobs: [], pagination: { page: 1, limit: 10, total: 0, totalPages: 0 } }), get: vi.fn() },
+}));
+vi.mock('../services/profileService', async (importOriginal) => {
+  const real = await importOriginal();
+  return { ...real, studentService: { ...real.studentService, getProfile: vi.fn().mockResolvedValue({ profile: { hasResume: false } }) } };
 });
 
 vi.mock('../services/postingService', () => ({
@@ -68,9 +61,8 @@ describe('unified login', () => {
     expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text');
   });
 
-  it('shows validation errors, then the OTP step, then redirects by server role', async () => {
-    authService.login.mockResolvedValue({ otpRequired: true, expiresInSeconds: 600, resendAvailableInSeconds: 60 });
-    authService.verifyLoginOtp.mockResolvedValue({ user: user('employer'), redirectTo: '/employer/dashboard' });
+  it('shows validation errors, then signs in with a password and redirects by server role', async () => {
+    authService.login.mockResolvedValue({ user: user('employer'), redirectTo: '/employer/dashboard' });
     renderApp('/login');
     const u = userEvent.setup();
     await u.click(await screen.findByRole('button', { name: 'Sign in' }));
@@ -80,33 +72,31 @@ describe('unified login', () => {
     await u.type(screen.getByLabelText('Email address'), 'ana@example.com');
     await u.type(screen.getByLabelText('Password'), 'Str0ng!Passw0rd');
     await u.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument();
-    expect(screen.getByText(/10:00|9:5/)).toBeInTheDocument();
-
-    const boxes = screen.getAllByRole('textbox', { name: /Digit/ });
-    expect(boxes).toHaveLength(6);
-    await u.click(boxes[0]);
-    await u.paste('123456');
-    await u.click(screen.getByRole('button', { name: /verify and sign in/i }));
-    await waitFor(() => expect(authService.verifyLoginOtp).toHaveBeenCalledWith('ana@example.com', '123456', false));
+    await waitFor(() => expect(authService.login).toHaveBeenCalledWith('ana@example.com', 'Str0ng!Passw0rd', false));
     expect(await screen.findByRole('heading', { name: /Welcome, Ana/ })).toBeInTheDocument();
     expect(screen.getByText('Staff / Employer')).toBeInTheDocument(); // role label in the sidebar, from the server-assigned role
   });
 
-  it('shows the server error for a wrong code and clears the boxes', async () => {
-    authService.login.mockResolvedValue({ otpRequired: true, expiresInSeconds: 600, resendAvailableInSeconds: 0 });
-    authService.verifyLoginOtp.mockRejectedValue({ response: { status: 400, data: { code: 'OTP_INCORRECT', message: 'Incorrect code. 4 attempt(s) remaining.', errors: { attemptsRemaining: 4 } } } });
+  it('shows the server error for incorrect credentials without asking for an email code', async () => {
+    authService.login.mockRejectedValue({ response: { status: 401, data: { code: 'INVALID_CREDENTIALS', message: 'Incorrect email or password.' } } });
     renderApp('/login');
     const u = userEvent.setup();
     await u.type(await screen.findByLabelText('Email address'), 'ana@example.com');
     await u.type(screen.getByLabelText('Password'), 'x');
     await u.click(screen.getByRole('button', { name: 'Sign in' }));
-    const boxes = await screen.findAllByRole('textbox', { name: /Digit/ });
-    await u.click(boxes[0]);
-    await u.paste('000000');
-    await u.click(screen.getByRole('button', { name: /verify and sign in/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect code. 4 attempt(s) remaining.');
-    expect(screen.getByRole('button', { name: /resend code/i })).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect email or password.');
+    expect(screen.queryByText(/check your email/i)).toBeNull();
+  });
+
+  it('takes students straight to Browse opportunities after signing in', async () => {
+    authService.login.mockResolvedValue({ user: user('student'), redirectTo: '/student/opportunities' });
+    renderApp('/login');
+    const u = userEvent.setup();
+    await u.type(await screen.findByLabelText('Email address'), 'ana@example.com');
+    await u.type(screen.getByLabelText('Password'), 'Str0ng!Passw0rd');
+    await u.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('heading', { name: 'Browse opportunities' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Browse opportunities' })).toHaveAttribute('href', '/student/opportunities');
   });
 });
 
@@ -206,10 +196,10 @@ describe('dashboard shell navigation and logout', () => {
   it('keeps side nav hidden until toggled and shows a working topbar logout button', async () => {
     authService.me.mockResolvedValue({ user: user('student') });
     authService.logout.mockResolvedValue({ message: 'Signed out.' });
-    renderApp('/student/dashboard');
+    renderApp('/student/opportunities');
     const u = userEvent.setup();
 
-    await screen.findByRole('heading', { name: /Welcome, Ana/ });
+    await screen.findByRole('heading', { name: 'Browse opportunities' });
     const sidebar = screen.getByLabelText('Sidebar');
     const toggle = screen.getByRole('button', { name: 'Open menu' });
     expect(sidebar).not.toHaveClass('open');

@@ -4,7 +4,7 @@ const {
 const HttpError = require('../utils/httpError');
 
 const SEX_VALUES = ['male', 'female'];
-const OTP_PURPOSES = ['registration', 'login', 'password_reset'];
+const OTP_PURPOSES = ['password_reset'];
 
 const normalizePhone = (v) => (typeof v === 'string' ? v.replace(/[\s\-().]/g, '') : '');
 const NAME_RE = /^[\p{L}][\p{L}\s.'-]*$/u;
@@ -87,7 +87,7 @@ function validateLogin(body = {}) {
   if (!isValidEmail(email)) errors.email = 'Enter a valid email address.';
   if (typeof body.password !== 'string' || !body.password) errors.password = 'Password is required.';
   assertValid(errors);
-  return { email, password: body.password };
+  return { email, password: body.password, rememberMe: body.rememberMe === true };
 }
 
 function validateEmailOtp(body = {}) {
@@ -145,6 +145,14 @@ function validatePersonalInfo(body = {}) {
   return personal;
 }
 
+function validateAdminUserInfo(body = {}) {
+  const reg = validateRegistration({
+    ...body, email: 'placeholder@example.com', password: 'Placeholder1!', confirmPassword: 'Placeholder1!',
+  }, { requireDateOfBirth: true });
+  const { email, password, ...personal } = reg; // eslint-disable-line no-unused-vars
+  return personal;
+}
+
 function validateChangePassword(body = {}) {
   const errors = {};
   if (typeof body.currentPassword !== 'string' || !body.currentPassword) errors.currentPassword = 'Enter your current password.';
@@ -159,20 +167,24 @@ function validateChangePassword(body = {}) {
 }
 
 module.exports.validatePersonalInfo = validatePersonalInfo;
+module.exports.validateAdminUserInfo = validateAdminUserInfo;
 module.exports.validateChangePassword = validateChangePassword;
 
 function validateAdminCreate(body = {}) {
   const errors = {};
   const reg = (() => {
     try {
-      return validateRegistration({ ...body, password: 'Placeholder1!', confirmPassword: 'Placeholder1!' });
+      return validateRegistration(
+        { ...body, password: 'Placeholder1!', confirmPassword: 'Placeholder1!' },
+        { requireDateOfBirth: true, requireGender: false }
+      );
     } catch (e) {
       Object.assign(errors, e.details || {});
       return null;
     }
   })();
   const role = body.role;
-  if (!['employer', 'admin'].includes(role)) errors.role = 'Choose Staff/Employer or Administrator.';
+  if (!['student', 'employer', 'admin'].includes(role)) errors.role = 'Choose Student, Staff/Employer or Administrator.';
   const organizationName = cleanText(body.organizationName);
   if (role === 'employer' && !organizationName) errors.organizationName = 'Organization name is required for employer accounts.';
   else if (organizationName.length > 160) errors.organizationName = 'Organization name must be 160 characters or fewer.';

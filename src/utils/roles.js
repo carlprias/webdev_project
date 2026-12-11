@@ -4,7 +4,7 @@ export const ROLE_LABELS = { student: 'Student', employer: 'Staff / Employer', a
 
 // Mirrors server/utils/roles.js. The server also returns redirectTo after login.
 export const DASHBOARD_PATHS = {
-  student: '/student/dashboard',
+  student: '/student/opportunities',
   employer: '/employer/dashboard',
   admin: '/admin/dashboard',
 };

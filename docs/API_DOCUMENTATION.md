@@ -7,11 +7,9 @@ Errors look like `{ "message": "...", "code": "SOME_CODE", "errors": { "field": 
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| POST | `/auth/register` | none | Create a student account (pending verification) and email a registration OTP. Role is never read from the body. |
-| POST | `/auth/verify-registration` | none | `{ email, otp }` marks the email verified and activates the account. |
-| POST | `/auth/login` | none | `{ email, password }`. On success emails a login OTP and returns `{ otpRequired: true, expiresInSeconds, resendAvailableInSeconds }`. No session is created yet. |
-| POST | `/auth/verify-login-otp` | none | `{ email, otp, rememberMe }`. Creates the session cookies and returns `{ user, redirectTo }` based on the role stored in the database. |
-| POST | `/auth/resend-otp` | none | `{ email, purpose }` where purpose is `registration`, `login` or `password_reset`. Enforces a cooldown and invalidates earlier codes. |
+| POST | `/auth/register` | none | Create and activate a student account immediately. Role is never read from the body. |
+| POST | `/auth/login` | none | `{ email, password, rememberMe }`. Valid credentials immediately create session cookies and return `{ user, redirectTo }` based on the role stored in the database. |
+| POST | `/auth/resend-otp` | none | `{ email, purpose: "password_reset" }`. Resends a password-reset code subject to cooldown and invalidates the earlier code. |
 | POST | `/auth/forgot-password` | none | `{ email }`. Always returns the same response whether or not the account exists. |
 | POST | `/auth/verify-reset-otp` | none | `{ email, otp }`. Returns a short-lived single-use `resetToken`. |
 | POST | `/auth/reset-password` | none | `{ email, resetToken, password, confirmPassword }`. Revokes all sessions and emails a confirmation. |
@@ -19,13 +17,13 @@ Errors look like `{ "message": "...", "code": "SOME_CODE", "errors": { "field": 
 | POST | `/auth/logout` | cookie | Revokes the session and clears cookies. |
 | GET | `/auth/me` | any signed-in role | Returns the current user. |
 
-Notable error codes: `VALIDATION_ERROR`, `INVALID_CREDENTIALS`, `EMAIL_EXISTS`, `EMAIL_PENDING_VERIFICATION`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_LOCKED`, `ACCOUNT_SUSPENDED`, `ACCOUNT_DEACTIVATED`, `OTP_INCORRECT`, `OTP_EXPIRED`, `OTP_INVALID`, `OTP_LOCKED`, `OTP_COOLDOWN`, `RATE_LIMITED`, `RESET_TOKEN_INVALID`.
+Notable error codes: `VALIDATION_ERROR`, `INVALID_CREDENTIALS`, `EMAIL_EXISTS`, `ACCOUNT_LOCKED`, `ACCOUNT_SUSPENDED`, `ACCOUNT_DEACTIVATED`, `OTP_INCORRECT`, `OTP_EXPIRED`, `OTP_INVALID`, `OTP_LOCKED`, `OTP_COOLDOWN`, `RATE_LIMITED`, `RESET_TOKEN_INVALID`.
 
 ## Security behavior
 
-- Passwords: bcrypt (12 rounds). OTPs and reset tokens: HMAC-SHA256 with a server-side pepper; only hashes are stored.
-- OTP: 6 digits, 10 minute expiry, single use, 5 attempts, 60 second resend cooldown (all configurable).
-- Login lockout after 5 wrong passwords for 15 minutes, plus per-IP rate limits on login and OTP endpoints.
+- Passwords: bcrypt (12 rounds). Password-reset codes and reset tokens: HMAC-SHA256 with a server-side pepper; only hashes are stored.
+- Password-reset code: 6 digits, 10 minute expiry, single use, 5 attempts, 60 second resend cooldown (all configurable).
+- Login lockout after 5 wrong passwords for 15 minutes, plus per-IP rate limits on login and password-reset code endpoints.
 - Access token: 15 minutes. Sessions are stored server-side so logout and password reset invalidate them immediately.
 
 ## Account settings (any signed-in role)
@@ -67,14 +65,13 @@ Files are sent with `X-Content-Type-Options: nosniff` and `Cache-Control: privat
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/admin/users` | Query: `search` (name, email, organization), `role`, `status`, `page`, `limit` (max 50). Returns `{ users, pagination }`. |
-| POST | `/admin/users` | Create an employer or admin account. No password is supplied; the user is emailed to set one through Forgot password. |
+| POST | `/admin/users` | Create an employer or admin account. Requires date of birth and Philippine province, city/municipality, and barangay; age is calculated from date of birth. No password is supplied; the user is emailed to set one through Forgot password. |
 | GET | `/admin/users/:id` | User details. |
 | PUT | `/admin/users/:id` | Edit personal information (not email or role). |
 | PATCH | `/admin/users/:id/status` | `{ status: active | deactivated | suspended }`. Non-active statuses revoke the user's sessions. |
 | PATCH | `/admin/users/:id/role` | `{ role, organizationName? }`. Revokes sessions. Blocked for an employer who still owns postings. |
-| PATCH | `/admin/users/:id/verification` | `{ emailVerified: boolean }`. |
 
-An administrator cannot change their own status, role or verification. Every action is written to the activity log. Responses never contain password hashes or OTPs.
+An administrator cannot change their own status or role. Every action is written to the activity log. Responses never contain password hashes or OTPs.
 
 ## Opportunities (public; a signed-in student also gets their own application)
 
@@ -217,7 +214,7 @@ Each notification has `title`, `message`, `type`, `isRead`, `createdAt`, `relate
 
 | Event | In-system notification | Email |
 |---|---|---|
-| Registration, sign-in code, password reset | none | the verification or reset code |
+| Password reset | none | the reset code |
 | Password changed | none | confirmation |
 | Administrator creates an account | none | instructions to set a password |
 | Student submits (or resubmits) an application | student: "Application submitted" with the reference number. Employer: "New application". | student: confirmation with the reference. Employer: new application alert. |
@@ -239,7 +236,7 @@ All endpoints below are admin-only. Students, employers and anonymous visitors r
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/admin/dashboard` | Users (total, students, employers, administrators, pending verification, inactive), postings (total, jobs, internships, open, closed, drafts, scheduled, removed, closing within 7 days), applications (total and by status), the last seven days, the five postings with the most applicants, and the ten most recent activity entries. |
+| GET | `/admin/dashboard` | Users (total, students, employers, administrators, inactive), postings (total, jobs, internships, open, closed, drafts, scheduled, removed, closing within 7 days), applications (total and by status), the last seven days, the five postings with the most applicants, and the ten most recent activity entries. |
 | GET | `/admin/jobs` | Every posting, drafts included. Query: `q` (title), `company`, `employerId`, `type`, `status` (`draft`, `scheduled`, `open`, `closed`, `removed`), `deadlineWithin` (open postings closing within N days), `sort` (`recent`, `oldest`, `deadline`, `applicants`, `title`), `page`, `limit`. |
 | GET | `/admin/jobs/:id` | Full details of any posting, including the employer's contact email and removal information. |
 | POST | `/admin/jobs/:id/remove` | `{ reason }` (5 to 500 characters). Soft removal, described below. |

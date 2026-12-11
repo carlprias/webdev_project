@@ -7,7 +7,7 @@ import { authService } from '../../services/authService';
 import { parseApiError } from '../../utils/errors';
 
 /**
- * Shared OTP step used by login, email verification and password reset.
+ * Shared OTP step used for password reset.
  * onVerify(otp) must perform the API call and throw on failure.
  */
 export default function OtpVerifyForm({ email, purpose, expiresInSeconds, resendAvailableInSeconds, onVerify, submitLabel = 'Verify code' }) {

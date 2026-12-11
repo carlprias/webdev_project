@@ -57,6 +57,6 @@ Expected: every server and client test passes (see `docs/TEST_REPORT.md`).
 | Symptom | Likely cause |
 |---|---|
 | `ECONNREFUSED` on port 5432 | PostgreSQL is not running or `DATABASE_URL` is wrong |
-| No sign-in code arrives | SMTP is not configured. In development the code is printed in the server console |
+| No password-reset code arrives | SMTP is not configured. In development the code is printed in the server console |
 | Browser shows sign-in loops | `CLIENT_URL` does not match the address in the browser, or the site is not on HTTPS in production |
 | Uploads fail with a permissions error | The server user cannot write to `UPLOAD_DIR` |

@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Alert from '../../components/common/Alert';
+import CreateAccountModal from '../../components/admin/CreateAccountModal';
+import Icon from '../../components/common/Icon';
 import { PageLoader } from '../../components/common/Spinner';
 import StatCard from '../../components/dashboard/StatCard';
 import { useAuth } from '../../contexts/AuthContext';
@@ -11,11 +13,33 @@ const STATUS_BARS = [['pending', 'Pending', 'pending'], ['shortlisted', 'Shortli
 const when = (iso) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 export const actionLabel = (a) => a.toLowerCase().replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
+const ACCOUNT_TYPES = {
+  student: 'student',
+  employer: 'staff or employer',
+  admin: 'administrator',
+};
+
+function AccountStatCard({ label, value, to, tone, role, onAdd }) {
+  return (
+    <div className="admin-account-stat">
+      <StatCard label={label} value={value} tone={tone} to={to} showArrow={false} />
+      <button className="admin-stat-add" type="button" aria-label={`Create ${ACCOUNT_TYPES[role]} account`} onClick={() => onAdd(role)}>
+        <Icon name="plus" size={17} />
+      </button>
+    </div>
+  );
+}
+
 export default function AdminDashboard() {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  useEffect(() => { adminService.dashboard().then(setData).catch((e) => setError(parseApiError(e).message)); }, []);
+  const [creatingAccount, setCreatingAccount] = useState(null);
+  const loadDashboard = useCallback(() => {
+    setError('');
+    adminService.dashboard().then(setData).catch((e) => setError(parseApiError(e).message));
+  }, []);
+  useEffect(() => { loadDashboard(); }, [loadDashboard]);
 
   if (error) return <Alert type="error">{error}</Alert>;
   if (!data) return <PageLoader />;
@@ -23,29 +47,42 @@ export default function AdminDashboard() {
 
   return (
     <>
-      <div className="page-head dash-hero"><h1>Welcome, {user.firstName}</h1><p>A system-wide view of accounts, postings and applications.</p></div>
+      <div className="page-head dash-hero"><h1>Welcome, {user.firstName}</h1></div>
 
-      <section aria-label="Users" className="stat-grid">
-        <StatCard label="Registered users" value={users.total} tone="brand" to="/admin/users" />
-        <StatCard label="Student accounts" value={users.students} to="/admin/users?role=student" />
-        <StatCard label="Staff and employer accounts" value={users.employers} to="/admin/employers" />
-        <StatCard label="Administrators" value={users.admins} to="/admin/users?role=admin" />
-      </section>
+      <div className="admin-stat-groups">
+        <section aria-label="Users" className="admin-stat-group admin-stat-group-accounts">
+          <h2 className="admin-stat-group-title">Accounts</h2>
+          <div className="stat-grid">
+            <div className="admin-account-stat">
+              <StatCard label="Registered" value={users.total} tone="brand" to="/admin/users" showArrow={false} />
+            </div>
+            <AccountStatCard label="Student" value={users.students} to="/admin/users?role=student" role="student" onAdd={(role) => setCreatingAccount({ role, lockRole: true })} />
+            <AccountStatCard label="Staff and Employer" value={users.employers} to="/admin/employers" role="employer" onAdd={(role) => setCreatingAccount({ role, lockRole: true })} />
+            <AccountStatCard label="Administrator" value={users.admins} to="/admin/users?role=admin" role="admin" onAdd={(role) => setCreatingAccount({ role, lockRole: true })} />
+          </div>
+        </section>
 
-      <section aria-label="Postings" className="stat-grid">
-        <StatCard label="Job postings" value={postings.jobs} tone="brand" to="/admin/postings?type=job" />
-        <StatCard label="Internship postings" value={postings.internships} tone="brand" to="/admin/postings?type=internship" />
-        <StatCard label="Open postings" value={postings.open} tone="accepted" to="/admin/postings?status=open" />
-        <StatCard label="Closed postings" value={postings.closed} to="/admin/postings?status=closed" />
-      </section>
+        <section aria-label="Postings" className="admin-stat-group admin-stat-group-postings">
+          <h2 className="admin-stat-group-title">Postings</h2>
+          <div className="stat-grid">
+            <StatCard label="Job Postings" value={postings.jobs} tone="brand" to="/admin/postings?type=job" />
+            <StatCard label="Internship" value={postings.internships} tone="brand" to="/admin/postings?type=internship" />
+            <StatCard label="Open" value={postings.open} tone="accepted" to="/admin/postings?status=open" />
+            <StatCard label="Closed" value={postings.closed} tone="neutral" to="/admin/postings?status=closed" />
+          </div>
+        </section>
 
-      <section aria-label="Applications" className="stat-grid">
-        <StatCard label="Total applications" value={applications.total} to="/admin/applications" />
-        <StatCard label="Pending applications" value={applications.pending} tone="pending" to="/admin/applications?status=pending" />
-        <StatCard label="Shortlisted applications" value={applications.shortlisted} tone="shortlisted" to="/admin/applications?status=shortlisted" />
-        <StatCard label="Accepted applications" value={applications.accepted} tone="accepted" to="/admin/applications?status=accepted" />
-        <StatCard label="Rejected applications" value={applications.rejected} tone="rejected" to="/admin/applications?status=rejected" />
-      </section>
+        <section aria-label="Applications" className="admin-stat-group admin-stat-group-applications">
+          <h2 className="admin-stat-group-title">Applications</h2>
+          <div className="stat-grid admin-applications-stat-grid">
+            <StatCard label="Total Applications" value={applications.total} to="/admin/applications" statusIndicator />
+            <StatCard label="Pending" value={applications.pending} tone="pending" to="/admin/applications?status=pending" statusIndicator />
+            <StatCard label="Shortlisted" value={applications.shortlisted} tone="shortlisted" to="/admin/applications?status=shortlisted" statusIndicator />
+            <StatCard label="Accepted" value={applications.accepted} tone="accepted" to="/admin/applications?status=accepted" statusIndicator />
+            <StatCard label="Rejected" value={applications.rejected} tone="rejected" to="/admin/applications?status=rejected" statusIndicator />
+          </div>
+        </section>
+      </div>
 
       <div className="dash-columns">
         <section className="card" aria-labelledby="overview-h">
@@ -68,15 +105,20 @@ export default function AdminDashboard() {
             <div><dt>New postings, last 7 days</dt><dd>{lastSevenDays.newPostings}</dd></div>
             <div><dt>Postings closing within a week</dt><dd><Link to="/admin/postings?status=open&deadlineWithin=7">{postings.closingSoon}</Link></dd></div>
             <div><dt>Drafts / scheduled / removed</dt><dd>{postings.drafts} / {postings.scheduled} / {postings.removed}</dd></div>
-            <div><dt>Accounts awaiting verification</dt><dd>{users.pendingVerification}</dd></div>
           </dl>
         </section>
 
         <section className="card" aria-labelledby="top-h">
           <h2 id="top-h">Postings with the most applicants</h2>
           {topPostings.length ? (
-            <ol className="plain-list">
-              {topPostings.map((p) => <li key={p.id}><Link to={`/admin/postings/${p.id}`}>{p.title}</Link> <span className="muted">· {p.organizationName} · {p.applicants} applicant{p.applicants === 1 ? '' : 's'}</span></li>)}
+            <ol className="top-postings-list">
+              {topPostings.map((p) => (
+                <li key={p.id}>
+                  <Link to={`/admin/postings/${p.id}`}>{p.title}</Link>
+                  <span>{p.organizationName || 'Organization not set'}</span>
+                  <strong>{p.applicantCount ?? p.applicants ?? 0}</strong>
+                </li>
+              ))}
             </ol>
           ) : <p className="muted">No applications have been submitted yet.</p>}
         </section>
@@ -103,6 +145,18 @@ export default function AdminDashboard() {
           </div>
         </div>
       </section>
+
+      {creatingAccount && (
+        <CreateAccountModal
+          defaultRole={creatingAccount.role}
+          lockRole={creatingAccount.lockRole}
+          onClose={() => setCreatingAccount(null)}
+          onCreated={() => {
+            setCreatingAccount(null);
+            loadDashboard();
+          }}
+        />
+      )}
     </>
   );
 }

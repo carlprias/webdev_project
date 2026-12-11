@@ -18,7 +18,9 @@ function validateApplicationInput(body = {}, files = {}) {
   const selfie = (files.selfie || [])[0] || null;
   if (!selfie) errors.selfie = 'Add a selfie for this application.';
   else {
-    const ext = require('path').extname(selfie.originalname || '').toLowerCase();
+    const selfieOriginalName = selfie.originalname || selfie.originalName || 'applicant.jpg';
+    selfie.originalname = selfieOriginalName;
+    const ext = require('path').extname(selfieOriginalName).toLowerCase();
     if (!['.jpg', '.jpeg', '.png'].includes(ext)) errors.selfie = 'Choose a JPG or PNG selfie image.';
     else if (selfie.size > MAX_SELFIE_BYTES) errors.selfie = 'The selfie must be 2 MB or smaller.';
   }

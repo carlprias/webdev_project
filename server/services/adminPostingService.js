@@ -41,7 +41,12 @@ async function listPostings(q = {}) {
   const status = q.status || 'all';
   if (!['all', 'draft', 'scheduled', 'open', 'closed', 'removed'].includes(status)) throw new HttpError(400, 'Invalid status filter.', 'VALIDATION_ERROR');
   if (status !== 'all') where.push(`${DISPLAY_STATUS} = ${add(status)}`);
-  if (q.q && String(q.q).trim()) where.push(`j.title ILIKE ${add(likePattern(String(q.q).trim().slice(0, 100)))}`);
+  if (q.q && String(q.q).trim()) {
+    const term = likePattern(String(q.q).trim().slice(0, 100));
+    const titleParam = add(term);
+    const companyParam = add(term);
+    where.push(`(j.title ILIKE ${titleParam} OR ep.organization_name ILIKE ${companyParam})`);
+  }
   if (q.company && String(q.company).trim()) where.push(`ep.organization_name ILIKE ${add(likePattern(String(q.company).trim().slice(0, 100)))}`);
   if (q.employerId !== undefined && q.employerId !== '') {
     if (!/^\d{1,18}$/.test(String(q.employerId))) throw new HttpError(400, 'Invalid employer filter.', 'VALIDATION_ERROR');

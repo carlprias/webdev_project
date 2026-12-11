@@ -4,9 +4,7 @@ const data = (p) => p.then((r) => r.data);
 
 export const authService = {
   register: (payload) => data(api.post('/auth/register', payload)),
-  verifyRegistration: (email, otp) => data(api.post('/auth/verify-registration', { email, otp })),
-  login: (email, password) => data(api.post('/auth/login', { email, password })),
-  verifyLoginOtp: (email, otp, rememberMe) => data(api.post('/auth/verify-login-otp', { email, otp, rememberMe })),
+  login: (email, password, rememberMe) => data(api.post('/auth/login', { email, password, rememberMe })),
   resendOtp: (email, purpose) => data(api.post('/auth/resend-otp', { email, purpose })),
   forgotPassword: (email) => data(api.post('/auth/forgot-password', { email })),
   verifyResetOtp: (email, otp) => data(api.post('/auth/verify-reset-otp', { email, otp })),

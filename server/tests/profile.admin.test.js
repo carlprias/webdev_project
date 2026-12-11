@@ -179,17 +179,35 @@ test('admin: list, search, filter and paginate users', async () => {
 });
 
 test('admin: create employer account without a password, duplicates refused, input validated', async () => {
-  const body = { firstName: 'Nina', lastName: 'Lopez', address: '3 Office Rd', city: 'CDO', contactNumber: '09181234567', sex: 'female', gender: 'woman', age: 33, email: e('newemp'), role: 'employer', organizationName: 'Library Office' };
+  const body = {
+    firstName: 'Nina', lastName: 'Lopez', province: 'Misamis Oriental', city: 'CDO', barangay: 'Barangay 3',
+    contactNumber: '09181234567', sex: 'female', dateOfBirth: `${new Date().getFullYear() - 33}-01-01`,
+    age: 99, email: e('newemp'), role: 'employer', organizationName: 'Library Office',
+  };
   const bad = await srv.api('/admin/users', { cookies: jar.adm, body: { ...body, organizationName: '' } });
   assert.equal(bad.status, 400); assert.ok(bad.json.errors.organizationName);
-  const badRole = await srv.api('/admin/users', { cookies: jar.adm, body: { ...body, role: 'student' } });
+  const missingBirthDate = await srv.api('/admin/users', { cookies: jar.adm, body: { ...body, dateOfBirth: undefined } });
+  assert.equal(missingBirthDate.status, 400); assert.ok(missingBirthDate.json.errors.dateOfBirth);
+  const badRole = await srv.api('/admin/users', { cookies: jar.adm, body: { ...body, role: 'superuser' } });
   assert.equal(badRole.status, 400);
   const ok = await srv.api('/admin/users', { cookies: jar.adm, body });
   assert.equal(ok.status, 201);
   assert.equal(ok.json.user.role, 'employer');
+  assert.equal(ok.json.user.age, 33);
   assert.equal(ok.json.user.organizationName, 'Library Office');
+  const createdProfile = (await query('SELECT address, city, date_of_birth, age, gender FROM users WHERE email = $1', [e('newemp')])).rows[0];
+  assert.equal(createdProfile.address, 'Barangay 3, Misamis Oriental');
+  assert.equal(createdProfile.city, 'CDO');
+  assert.equal(String(createdProfile.date_of_birth).slice(0, 10), body.dateOfBirth);
+  assert.equal(createdProfile.age, 33);
+  assert.equal(createdProfile.gender, null);
   assert.equal((await srv.api('/admin/users', { cookies: jar.adm, body })).status, 409);
   assert.match(srv.getLog(), new RegExp(`To: ${e('newemp').replace(/\./g, '\\.')}\\n\\s+Account created`));
+  const student = await srv.api('/admin/users', { cookies: jar.adm, body: { ...body, email: e('newstudent'), role: 'student', organizationName: '' } });
+  assert.equal(student.status, 201);
+  assert.equal(student.json.user.role, 'student');
+  assert.equal((await query('SELECT 1 FROM student_profiles WHERE user_id = $1', [student.json.user.id])).rowCount, 1);
+  assert.match(srv.getLog(), new RegExp(`To: ${e('newstudent').replace(/\./g, '\\.')}\\n\\s+Account created \\(student\\)`));
   // The new user cannot sign in with any guessed password but can set one through forgot-password.
   assert.equal((await srv.api('/auth/login', { body: { email: e('newemp'), password: PASSWORD } })).status, 401);
   assert.equal((await srv.api('/auth/forgot-password', { body: { email: e('newemp') } })).status, 200);
@@ -202,8 +220,16 @@ test('admin: create employer account without a password, duplicates refused, inp
 });
 
 test('admin: edit user, deactivate revokes sessions and blocks login, reactivate restores', async () => {
-  const edit = await srv.api(`/admin/users/${ids.s1}`, { method: 'PUT', cookies: jar.adm, body: { firstName: 'Alicia', lastName: 'Alpha', address: '1 Test St', city: 'Testville', contactNumber: '09171234567', sex: 'female', gender: 'woman', age: 26 } });
+  const dateOfBirth = `${new Date().getFullYear() - 26}-01-01`;
+  const edit = await srv.api(`/admin/users/${ids.s1}`, { method: 'PUT', cookies: jar.adm, body: {
+    firstName: 'Alicia', middleName: 'M', lastName: 'Alpha', province: 'Test Province', city: 'Testville',
+    barangay: 'Test Barangay', contactNumber: '09171234567', sex: 'female', gender: 'woman', dateOfBirth,
+  } });
   assert.equal(edit.status, 200); assert.equal(edit.json.user.firstName, 'Alicia');
+  assert.equal(edit.json.user.dateOfBirth, dateOfBirth);
+  assert.equal(edit.json.user.age, 26);
+  const updatedAddress = (await query('SELECT address FROM users WHERE id = $1', [ids.s1])).rows[0].address;
+  assert.equal(updatedAddress, 'Test Barangay, Test Province');
 
   const off = await srv.api(`/admin/users/${ids.s1}/status`, { method: 'PATCH', cookies: jar.adm, body: { status: 'deactivated' } });
   assert.equal(off.json.user.accountStatus, 'deactivated');
@@ -220,7 +246,7 @@ test('admin: edit user, deactivate revokes sessions and blocks login, reactivate
   assert.equal((await srv.api('/admin/users/999999999/status', { method: 'PATCH', cookies: jar.adm, body: { status: 'active' } })).status, 404);
 });
 
-test('admin: role assignment rules, self-protection, employer-with-postings guard, verification', async () => {
+test('admin: role assignment rules, self-protection, and employer-with-postings guard', async () => {
   const self = await srv.api(`/admin/users/${ids.adm}/role`, { method: 'PATCH', cookies: jar.adm, body: { role: 'student' } });
   assert.equal(self.status, 403);
   assert.equal((await srv.api(`/admin/users/${ids.adm}/status`, { method: 'PATCH', cookies: jar.adm, body: { status: 'deactivated' } })).status, 403);
@@ -232,24 +258,18 @@ test('admin: role assignment rules, self-protection, employer-with-postings guar
   assert.equal((await srv.api('/auth/me', { method: 'GET', cookies: jar.s2 })).status, 401, 'sessions revoked after role change');
   const relogin = await srv.api('/auth/login', { body: { email: emails.s2, password: 'N3w!Passw0rd#x' } });
   assert.equal(relogin.status, 200);
-  const verify = await srv.api('/auth/verify-login-otp', { body: { email: emails.s2, otp: await srv.lastOtp(emails.s2) } });
-  assert.equal(verify.json.redirectTo, '/employer/dashboard', 'redirect follows the new database role');
+  assert.equal(relogin.json.redirectTo, '/employer/dashboard', 'redirect follows the new database role');
 
   await query(`INSERT INTO job_postings (employer_id,title,opportunity_type,description,employment_type,work_location,deadline) VALUES ($1,'Test','job','d','full_time','CDO', CURRENT_DATE + 5)`, [ids.s2]);
   const blocked = await srv.api(`/admin/users/${ids.s2}/role`, { method: 'PATCH', cookies: jar.adm, body: { role: 'student' } });
   assert.equal(blocked.status, 409); assert.equal(blocked.json.code, 'HAS_POSTINGS');
 
-  const unv = await srv.api(`/admin/users/${ids.emp}/verification`, { method: 'PATCH', cookies: jar.adm, body: { emailVerified: false } });
-  assert.equal(unv.json.user.accountStatus, 'pending_verification');
-  assert.equal((await srv.api(`/admin/users/${ids.emp}/status`, { method: 'PATCH', cookies: jar.adm, body: { status: 'active' } })).status, 409);
-  const ver = await srv.api(`/admin/users/${ids.emp}/verification`, { method: 'PATCH', cookies: jar.adm, body: { emailVerified: true } });
-  assert.equal(ver.json.user.accountStatus, 'active');
 });
 
 test('audit log captured profile, upload and administrative actions', async () => {
   const { rows } = await query(`SELECT DISTINCT action FROM activity_logs WHERE user_id IN ($1,$2,$3,$4) OR description LIKE '%user #%'`, [ids.s1, ids.s2, ids.emp, ids.adm]);
   const actions = rows.map((r) => r.action);
-  for (const a of ['PROFILE_UPDATED', 'RESUME_UPLOADED', 'PHOTO_UPLOADED', 'LOGO_UPLOADED', 'ACCOUNT_UPDATED', 'PASSWORD_CHANGED', 'ACCOUNT_CREATED', 'ACCOUNT_STATUS_CHANGED', 'ROLE_CHANGED', 'USER_UPDATED', 'VERIFICATION_CHANGED']) {
+  for (const a of ['PROFILE_UPDATED', 'RESUME_UPLOADED', 'PHOTO_UPLOADED', 'LOGO_UPLOADED', 'ACCOUNT_UPDATED', 'PASSWORD_CHANGED', 'ACCOUNT_CREATED', 'ACCOUNT_STATUS_CHANGED', 'ROLE_CHANGED', 'USER_UPDATED']) {
     assert.ok(actions.includes(a), `missing audit action ${a}`);
   }
 });

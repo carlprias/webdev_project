@@ -29,7 +29,6 @@ const toPublicUser = (u) => ({
   sex: u.sex,
   gender: u.gender,
   age: u.age,
-  emailVerified: u.email_verified,
   accountStatus: u.account_status,
   createdAt: u.created_at,
 });
@@ -48,54 +47,38 @@ async function register(data, ip) {
   }
   const existing = await findUserByEmail(data.email);
   if (existing) {
-    if (!existing.email_verified && existing.account_status === 'pending_verification') {
-      throw new HttpError(409, 'This email is registered but not verified yet. Verify it to continue.', 'EMAIL_PENDING_VERIFICATION');
-    }
     throw new HttpError(409, 'An account with this email already exists.', 'EMAIL_EXISTS', { email: 'This email is already registered.' });
   }
 
   const passwordHash = await hashPassword(data.password);
   let user;
-  let issued;
   try {
-    ({ user, issued } = await withTransaction(async (client) => {
+    user = await withTransaction(async (client) => {
       // Public registration always creates a student; role is never read from the request.
       const { rows } = await client.query(
-        `INSERT INTO users (first_name, last_name, middle_name, address, city, contact_number, sex, gender, email, age, date_of_birth, password_hash, role)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'student') RETURNING *`,
+        `INSERT INTO users (first_name, last_name, middle_name, address, city, contact_number, sex, gender, email, age, date_of_birth, password_hash, role, email_verified, account_status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'student',TRUE,'active') RETURNING *`,
         [data.firstName, data.lastName, data.middleName, data.address, data.city, data.contactNumber, data.sex, data.gender, data.email, data.age, data.dateOfBirth, passwordHash]
       );
       await client.query('INSERT INTO student_profiles (user_id) VALUES ($1)', [rows[0].id]);
-      const otp = await otpService.issueOtp(rows[0].id, 'registration', { db: client });
-      await logActivity({ userId: rows[0].id, action: 'REGISTRATION', description: 'New student account registered (pending verification).', ip }, client);
-      return { user: rows[0], issued: otp };
-    }));
+      await logActivity({ userId: rows[0].id, action: 'REGISTRATION', description: 'New student account registered.', ip }, client);
+      return rows[0];
+    });
   } catch (err) {
     if (err.code === '23505') throw new HttpError(409, 'An account with this email already exists.', 'EMAIL_EXISTS', { email: 'This email is already registered.' });
     throw err;
   }
 
-  await emailService.sendOtpEmail(user.email, 'registration', user.first_name, issued.otp);
-  return { email: user.email, expiresInSeconds: issued.expiresInSeconds, resendAvailableInSeconds: issued.resendAvailableInSeconds };
+  return { email: user.email };
 }
 
-async function verifyRegistration({ email, otp }, ip) {
-  const user = await findUserByEmail(email);
-  if (!user || user.email_verified || user.account_status !== 'pending_verification') {
-    throw new HttpError(400, 'This code is invalid, expired, or already used. Request a new code.', 'OTP_INVALID');
-  }
-  await otpService.consumeOtp(user.id, 'registration', otp);
-  await query(`UPDATE users SET email_verified = TRUE, account_status = 'active' WHERE id = $1`, [user.id]);
-  await logActivity({ userId: user.id, action: 'EMAIL_VERIFIED', description: 'Email address verified.', ip });
-}
-
-// ---------- Login (password step, then OTP step) ----------
-async function login({ email, password }, ip) {
+// ---------- Login ----------
+async function login({ email, password, rememberMe }, ctx) {
   const user = await findUserByEmail(email);
 
   if (user && user.locked_until && new Date(user.locked_until) > new Date()) {
     const minutes = Math.ceil((new Date(user.locked_until) - Date.now()) / 60000);
-    await logActivity({ userId: user.id, action: 'LOGIN_BLOCKED', description: 'Sign-in attempted while account is temporarily locked.', ip });
+    await logActivity({ userId: user.id, action: 'LOGIN_BLOCKED', description: 'Sign-in attempted while account is temporarily locked.', ip: ctx.ip });
     throw new HttpError(429, `Too many failed attempts. Try again in ${minutes} minute(s).`, 'ACCOUNT_LOCKED', { retryAfterMinutes: minutes });
   }
 
@@ -115,32 +98,34 @@ async function login({ email, password }, ip) {
       userId: user ? user.id : null,
       action: 'LOGIN_FAILED',
       description: user ? 'Incorrect password.' : `Sign-in attempted for unknown email ${email}.`,
-      ip,
+      ip: ctx.ip,
     });
     throw GENERIC_CREDENTIALS_ERROR();
   }
 
   // Credentials are correct from here on, so account-state messages are safe to reveal.
-  if (!user.email_verified || user.account_status === 'pending_verification') {
-    const issued = await otpService.issueOtp(user.id, 'registration');
-    if (issued.otp) await emailService.sendOtpEmail(user.email, 'registration', user.first_name, issued.otp);
-    throw new HttpError(403, 'Verify your email address to continue. We sent you a new code.', 'EMAIL_NOT_VERIFIED', { email: user.email });
-  }
   if (user.account_status === 'suspended') {
-    await logActivity({ userId: user.id, action: 'LOGIN_BLOCKED', description: 'Suspended account attempted to sign in.', ip });
+    await logActivity({ userId: user.id, action: 'LOGIN_BLOCKED', description: 'Suspended account attempted to sign in.', ip: ctx.ip });
     throw new HttpError(403, 'This account is suspended. Contact a campus administrator.', 'ACCOUNT_SUSPENDED');
   }
   if (user.account_status === 'deactivated') {
-    await logActivity({ userId: user.id, action: 'LOGIN_BLOCKED', description: 'Deactivated account attempted to sign in.', ip });
+    await logActivity({ userId: user.id, action: 'LOGIN_BLOCKED', description: 'Deactivated account attempted to sign in.', ip: ctx.ip });
     throw new HttpError(403, 'This account is deactivated. Contact a campus administrator.', 'ACCOUNT_DEACTIVATED');
   }
+  if (user.account_status !== 'active') {
+    throw new HttpError(403, 'This account is not active.', 'ACCOUNT_INACTIVE');
+  }
 
-  const issued = await otpService.issueOtp(user.id, 'login');
-  if (issued.otp) await emailService.sendOtpEmail(user.email, 'login', user.first_name, issued.otp);
+  await query('UPDATE users SET failed_login_attempts = 0, locked_until = NULL, last_login_at = NOW(), updated_at = NOW() WHERE id = $1', [user.id]);
+  const session = await createSession(user.id, { rememberMe, ip: ctx.ip, userAgent: ctx.userAgent });
+  const accessToken = signAccessToken({ userId: user.id, role: user.role, sessionId: session.sessionId });
+  await logActivity({ userId: user.id, action: 'LOGIN_SUCCESS', description: `Signed in as ${user.role}.`, ip: ctx.ip });
   return {
-    email: user.email,
-    expiresInSeconds: issued.expiresInSeconds,
-    resendAvailableInSeconds: issued.resendAvailableInSeconds,
+    ...session,
+    accessToken,
+    user: toPublicUser(publicUserWithRoles(user)),
+    redirectTo: DASHBOARD_PATHS[user.role],
+    rememberMe,
   };
 }
 
@@ -155,36 +140,13 @@ async function createSession(userId, { rememberMe, ip, userAgent }) {
   return { sessionId: rows[0].id, refreshToken };
 }
 
-async function verifyLoginOtp({ email, otp, rememberMe }, ctx) {
-  const user = await findUserByEmail(email);
-  if (!user || user.account_status !== 'active' || !user.email_verified) {
-    throw new HttpError(400, 'This code is invalid, expired, or already used. Request a new code.', 'OTP_INVALID');
-  }
-  try {
-    await otpService.consumeOtp(user.id, 'login', otp);
-  } catch (err) {
-    await logActivity({ userId: user.id, action: 'LOGIN_OTP_FAILED', description: `Sign-in code rejected (${err.code}).`, ip: ctx.ip });
-    throw err;
-  }
-
-  await query('UPDATE users SET failed_login_attempts = 0, locked_until = NULL, last_login_at = NOW() WHERE id = $1', [user.id]);
-  const { sessionId, refreshToken } = await createSession(user.id, { rememberMe, ip: ctx.ip, userAgent: ctx.userAgent });
-  const accessToken = signAccessToken({ userId: user.id, role: user.role, sessionId });
-  await logActivity({ userId: user.id, action: 'LOGIN_SUCCESS', description: `Signed in as ${user.role}.`, ip: ctx.ip });
-
-  return { user: toPublicUser(publicUserWithRoles(user)), redirectTo: DASHBOARD_PATHS[user.role], accessToken, refreshToken, rememberMe };
-}
-
 // ---------- Resend ----------
 async function resendOtp({ email, purpose }) {
   const generic = { message: 'If a code can be sent for this request, it is on its way.' };
   const user = await findUserByEmail(email);
   if (!user) return generic;
 
-  const eligible =
-    (purpose === 'registration' && !user.email_verified && user.account_status === 'pending_verification') ||
-    (purpose === 'login' && user.account_status === 'active' && user.email_verified) ||
-    (purpose === 'password_reset' && user.account_status === 'active' && user.email_verified);
+  const eligible = purpose === 'password_reset' && user.account_status === 'active';
   // A resend is only honored while a code from the earlier step exists, so this endpoint can't be used to spam inboxes.
   if (!eligible || !(await otpService.hasPendingOtp(user.id, purpose))) return generic;
 
@@ -201,7 +163,7 @@ async function forgotPassword({ email }, ip) {
     resendAvailableInSeconds: config.otpResendCooldownSeconds,
   };
   const user = await findUserByEmail(email);
-  if (user && user.account_status === 'active' && user.email_verified) {
+  if (user && user.account_status === 'active') {
     const issued = await otpService.issueOtp(user.id, 'password_reset');
     if (issued.otp) await emailService.sendOtpEmail(user.email, 'password_reset', user.first_name, issued.otp);
     await logActivity({ userId: user.id, action: 'PASSWORD_RESET_REQUESTED', description: 'Password reset code requested.', ip });
@@ -211,7 +173,7 @@ async function forgotPassword({ email }, ip) {
 
 async function verifyResetOtp({ email, otp }, ip) {
   const user = await findUserByEmail(email);
-  if (!user || user.account_status !== 'active' || !user.email_verified) {
+  if (!user || user.account_status !== 'active') {
     throw new HttpError(400, 'This code is invalid, expired, or already used. Request a new code.', 'OTP_INVALID');
   }
   await otpService.consumeOtp(user.id, 'password_reset', otp);
@@ -253,7 +215,7 @@ async function resetPassword({ email, resetToken, password }, ip) {
     await client.query('UPDATE otp_verifications SET verified_at = NOW() WHERE id = $1', [row.id]);
     await client.query(
       `UPDATE otp_verifications SET invalidated_at = NOW()
-        WHERE user_id = $1 AND purpose IN ('password_reset', 'reset_token', 'login') AND verified_at IS NULL AND invalidated_at IS NULL`,
+        WHERE user_id = $1 AND purpose IN ('password_reset', 'reset_token') AND verified_at IS NULL AND invalidated_at IS NULL`,
       [user.id]
     );
     await client.query(
@@ -277,7 +239,7 @@ async function refreshSession(refreshToken, ctx) {
     [hashRefreshToken(refreshToken)]
   );
   const row = rows[0];
-  if (!row || row.account_status !== 'active' || !row.email_verified) {
+  if (!row || row.account_status !== 'active') {
     throw new HttpError(401, 'Your session has expired. Please sign in again.', 'SESSION_INVALID');
   }
   const newRefresh = generateRefreshToken();
@@ -307,6 +269,6 @@ async function getCurrentUser(userId) {
 }
 
 module.exports = {
-  register, verifyRegistration, login, verifyLoginOtp, resendOtp, forgotPassword, verifyResetOtp,
+  register, login, resendOtp, forgotPassword, verifyResetOtp,
   resetPassword, refreshSession, logout, getCurrentUser, toPublicUser,
 };

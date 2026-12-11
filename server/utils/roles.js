@@ -2,7 +2,7 @@ const ROLES = Object.freeze({ STUDENT: 'student', EMPLOYER: 'employer', ADMIN: '
 
 // Where the client sends each role after login; mirrored in src/utils/roles.js.
 const DASHBOARD_PATHS = Object.freeze({
-  student: '/student/dashboard',
+  student: '/student/opportunities',
   employer: '/employer/dashboard',
   admin: '/admin/dashboard',
 });

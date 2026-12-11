@@ -9,7 +9,8 @@ import { studentService } from '../../services/profileService';
 import { fileUrls } from '../../services/profileService';
 import { parseApiError } from '../../utils/errors';
 import {
-  DOC_EXTENSIONS, MAX_DOCUMENTS, MAX_FILE_MB, buildApplicationFormData, checkFile, isCoverLetterLabel, isResumeLabel, missingRequiredDocuments,
+  DOC_EXTENSIONS, MAX_DOCUMENTS, MAX_FILE_MB, buildApplicationFormData, checkFile, checkSelfieFile, normalizeSelfieFile,
+  isCoverLetterLabel, isResumeLabel, missingRequiredDocuments,
 } from '../../utils/applications';
 import { ARRANGEMENT_LABELS, EMPLOYMENT_LABELS, TYPE_LABELS, deadlineInfo, formatDate } from '../../utils/format';
 
@@ -72,6 +73,7 @@ export default function ApplicationWizard({ job, user, hasProfileResume, basePat
   }, [cameraActive]);
   useEffect(() => {
     if (!selfie) { setSelfiePreview(''); return undefined; }
+    if (typeof URL.createObjectURL !== 'function') { setSelfiePreview(''); return undefined; }
     const url = URL.createObjectURL(selfie);
     setSelfiePreview(url);
     return () => URL.revokeObjectURL(url);
@@ -113,9 +115,8 @@ export default function ApplicationWizard({ job, user, hasProfileResume, basePat
       if (missing.some(isCoverLetterLabel)) e.coverLetter = 'This posting requires a cover letter. Write one here, or attach it on the Documents step.';
     }
     if (s === 4) {
-      if (!selfie) e.selfie = 'Take or upload a selfie before continuing.';
-      else if (selfie.size > 2 * 1024 * 1024) e.selfie = 'The selfie must be 2 MB or smaller.';
-      else if (!['image/jpeg', 'image/png'].includes(selfie.type)) e.selfie = 'Choose a JPG or PNG image.';
+      const selfieError = checkSelfieFile(selfie);
+      if (selfieError) e.selfie = selfieError;
       if (!selfieConsent) e.selfieConsent = 'Consent is required to attach your selfie.';
     }
     return e;
@@ -146,7 +147,9 @@ export default function ApplicationWizard({ job, user, hasProfileResume, basePat
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    const context = canvas.getContext('2d');
+    if (!context) { setCameraError('Could not capture the photo. Please try uploading an image instead.'); return; }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
     canvas.toBlob((blob) => {
       if (!blob) { setCameraError('Could not capture the photo. Please try again or upload an image.'); return; }
       setSelfie(new File([blob], 'application-selfie.jpg', { type: 'image/jpeg' }));
@@ -160,18 +163,13 @@ export default function ApplicationWizard({ job, user, hasProfileResume, basePat
     const file = event.target.files?.[0] || null;
     setCameraError('');
     if (!file) return;
-    const ext = `.${file.name.split('.').pop().toLowerCase()}`;
-    if (!['.jpg', '.jpeg', '.png'].includes(ext) || !['image/jpeg', 'image/png'].includes(file.type)) {
-      setErrors((current) => ({ ...current, selfie: 'Choose a JPG or PNG image.' }));
+    const selfieError = checkSelfieFile(file);
+    if (selfieError) {
+      setErrors((current) => ({ ...current, selfie: selfieError }));
       event.target.value = '';
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      setErrors((current) => ({ ...current, selfie: 'The selfie must be 2 MB or smaller.' }));
-      event.target.value = '';
-      return;
-    }
-    setSelfie(file);
+    setSelfie(normalizeSelfieFile(file));
     setErrors((current) => ({ ...current, selfie: undefined }));
   };
 
@@ -197,10 +195,11 @@ export default function ApplicationWizard({ job, user, hasProfileResume, basePat
       setResult(res.application);
     } catch (err) {
       const p = parseApiError(err);
-      setFormError(p.message);
       const fe = { ...p.fieldErrors };
       if (p.code === 'VALIDATION_ERROR' && p.data) Object.assign(fe, p.data);
       setErrors(fe);
+      const fieldDetails = Object.entries(fe).map(([, detail]) => detail).filter(Boolean);
+      setFormError(fieldDetails.length ? `${p.message} ${fieldDetails.join(' ')}` : p.message);
       if (fe.resume) setStep(1); else if (fe.documents) setStep(2); else if (fe.selfie || fe.selfieConsent) setStep(4); else if (fe.coverLetter || fe.additionalInformation) setStep(3);
     } finally {
       setSubmitting(false);
@@ -224,7 +223,7 @@ export default function ApplicationWizard({ job, user, hasProfileResume, basePat
             <ul className="plain-list">{result.documents.map((d) => <li key={d.id}>{d.type}: {d.name}</li>)}</ul>
           </>
         )}
-        <p className="muted">Your application has been sent to the employer. You can monitor its status through your Student Dashboard. Keep your reference number.</p>
+        <p className="muted">Your application has been sent to the employer. You can monitor its status through My applications. Keep your reference number.</p>
         <div className="hero-actions">
           <Link className="btn btn-primary" to={`${basePath}/${job.id}`}>Back to the opportunity</Link>
           <Link className="btn btn-secondary" to={basePath}>Browse more opportunities</Link>
@@ -249,7 +248,7 @@ export default function ApplicationWizard({ job, user, hasProfileResume, basePat
       <ol className="stepper" aria-label="Application steps">
         {STEPS.map((name, i) => (
           <li key={name} className={i === step ? 'current' : i < step ? 'done' : ''} aria-current={i === step ? 'step' : undefined}>
-            <button type="button" onClick={() => go(i)}>
+            <button type="button" onClick={() => go(i)} disabled={i > step}>
               <span className="step-num">{i < step ? '✓' : i + 1}</span><span className="step-name">{name}</span>
             </button>
           </li>
