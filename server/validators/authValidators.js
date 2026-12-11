@@ -1,10 +1,9 @@
 const {
-  cleanText, normalizeEmail, passwordProblems, isValidOtp, isValidEmail, assertValid,
+  cleanText, normalizeEmail, passwordProblems, isValidEmail, assertValid,
 } = require('./common');
 const HttpError = require('../utils/httpError');
 
 const SEX_VALUES = ['male', 'female'];
-const OTP_PURPOSES = ['password_reset'];
 
 const normalizePhone = (v) => (typeof v === 'string' ? v.replace(/[\s\-().]/g, '') : '');
 const NAME_RE = /^[\p{L}][\p{L}\s.'-]*$/u;
@@ -90,25 +89,6 @@ function validateLogin(body = {}) {
   return { email, password: body.password, rememberMe: body.rememberMe === true };
 }
 
-function validateEmailOtp(body = {}) {
-  const errors = {};
-  const email = normalizeEmail(body.email);
-  const otp = typeof body.otp === 'string' ? body.otp.trim() : '';
-  if (!isValidEmail(email)) errors.email = 'Enter a valid email address.';
-  if (!isValidOtp(otp)) errors.otp = 'Enter the 6-digit code.';
-  assertValid(errors);
-  return { email, otp, rememberMe: body.rememberMe === true };
-}
-
-function validateResend(body = {}) {
-  const errors = {};
-  const email = normalizeEmail(body.email);
-  if (!isValidEmail(email)) errors.email = 'Enter a valid email address.';
-  if (!OTP_PURPOSES.includes(body.purpose)) errors.purpose = 'Invalid request.';
-  assertValid(errors);
-  return { email, purpose: body.purpose };
-}
-
 function validateForgotPassword(body = {}) {
   const email = normalizeEmail(body.email);
   assertValid(isValidEmail(email) ? {} : { email: 'Enter a valid email address.' });
@@ -119,18 +99,17 @@ function validateResetPassword(body = {}) {
   const errors = {};
   const email = normalizeEmail(body.email);
   if (!isValidEmail(email)) errors.email = 'Enter a valid email address.';
-  if (typeof body.resetToken !== 'string' || !/^[0-9a-f]{64}$/.test(body.resetToken)) errors.resetToken = 'Reset session is invalid. Start again.';
   const missing = passwordProblems(body.password);
   if (!body.password) errors.password = 'Password is required.';
   else if (missing.length) errors.password = `Password needs ${missing.join(', ')}.`;
   if (!body.confirmPassword) errors.confirmPassword = 'Confirm your password.';
   else if (body.confirmPassword !== body.password) errors.confirmPassword = 'Passwords do not match.';
   assertValid(errors);
-  return { email, resetToken: body.resetToken, password: body.password };
+  return { email, password: body.password };
 }
 
 module.exports = {
-  validateRegistration, validateLogin, validateEmailOtp, validateResend, validateForgotPassword, validateResetPassword,
+  validateRegistration, validateLogin, validateForgotPassword, validateResetPassword,
 };
 
 // Account settings and administration.

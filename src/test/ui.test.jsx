@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 vi.mock('../services/authService', () => ({
   authService: {
-    me: vi.fn(), login: vi.fn(), register: vi.fn(), resendOtp: vi.fn(),
+    me: vi.fn(), login: vi.fn(), register: vi.fn(),
     forgotPassword: vi.fn(), logout: vi.fn(), publicSettings: vi.fn().mockResolvedValue({ registrationEnabled: true }),
   },
 }));

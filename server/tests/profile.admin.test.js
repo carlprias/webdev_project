@@ -202,18 +202,14 @@ test('admin: create employer account without a password, duplicates refused, inp
   assert.equal(createdProfile.age, 33);
   assert.equal(createdProfile.gender, null);
   assert.equal((await srv.api('/admin/users', { cookies: jar.adm, body })).status, 409);
-  assert.match(srv.getLog(), new RegExp(`To: ${e('newemp').replace(/\./g, '\\.')}\\n\\s+Account created`));
   const student = await srv.api('/admin/users', { cookies: jar.adm, body: { ...body, email: e('newstudent'), role: 'student', organizationName: '' } });
   assert.equal(student.status, 201);
   assert.equal(student.json.user.role, 'student');
   assert.equal((await query('SELECT 1 FROM student_profiles WHERE user_id = $1', [student.json.user.id])).rowCount, 1);
-  assert.match(srv.getLog(), new RegExp(`To: ${e('newstudent').replace(/\./g, '\\.')}\\n\\s+Account created \\(student\\)`));
   // The new user cannot sign in with any guessed password but can set one through forgot-password.
   assert.equal((await srv.api('/auth/login', { body: { email: e('newemp'), password: PASSWORD } })).status, 401);
   assert.equal((await srv.api('/auth/forgot-password', { body: { email: e('newemp') } })).status, 200);
-  const otp = await srv.lastOtp(e('newemp'));
-  const v = await srv.api('/auth/verify-reset-otp', { body: { email: e('newemp'), otp } });
-  const reset = await srv.api('/auth/reset-password', { body: { email: e('newemp'), resetToken: v.json.resetToken, password: PASSWORD, confirmPassword: PASSWORD } });
+  const reset = await srv.api('/auth/reset-password', { body: { email: e('newemp'), password: PASSWORD, confirmPassword: PASSWORD } });
   assert.equal(reset.status, 200);
   const jarNew = await srv.loginAs(e('newemp'));
   assert.equal((await srv.api('/auth/me', { method: 'GET', cookies: jarNew })).json.user.role, 'employer');

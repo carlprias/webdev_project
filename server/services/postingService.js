@@ -3,7 +3,6 @@ const HttpError = require('../utils/httpError');
 const { parsePagination, likePattern, pageMeta } = require('../utils/pagination');
 const { validatePosting } = require('../validators/jobValidators');
 const { logActivity } = require('./activityService');
-const emailService = require('./emailService');
 const { createNotification } = require('./notificationService');
 
 const today = async (db = { query }) => (await db.query(`SELECT TO_CHAR(CURRENT_DATE, 'YYYY-MM-DD') AS d`)).rows[0].d;
@@ -125,8 +124,7 @@ async function updatePosting(actor, id, body, ip) {
 async function setStatus(actor, id, status, { deadline } = {}, ip) {
   if (!['open', 'closed'].includes(status)) throw new HttpError(400, 'Status must be open or closed.', 'VALIDATION_ERROR');
   const t = await today();
-  let closedByAdmin = null;
-  const result = await withTransaction(async (client) => {
+  return withTransaction(async (client) => {
     const row = await loadManaged(actor, id, client, true);
     assertNotRemoved(row);
     const from = row.posting_status;
@@ -150,17 +148,11 @@ async function setStatus(actor, id, status, { deadline } = {}, ip) {
         userId: row.employer_id, type: 'posting_closed', title: 'Posting closed by an administrator', jobId: row.id,
         message: `Your posting "${row.title}" was closed by an administrator. Existing applications are kept.`,
       });
-      closedByAdmin = { employerId: row.employer_id, jobTitle: row.title, jobId: row.id };
     }
     const verb = from === 'draft' ? 'Published' : status === 'open' ? 'Reopened' : 'Closed';
     await logActivity({ userId: actor.id, action: 'POSTING_STATUS_CHANGED', description: `${verb} posting #${id} "${row.title}" (${from} to ${status}).`, ip }, client);
     return shape(await loadManaged(actor, id, client));
   });
-  if (closedByAdmin) {
-    const owner = (await query('SELECT email, first_name FROM users WHERE id = $1', [closedByAdmin.employerId])).rows[0];
-    if (owner) await emailService.sendPostingClosedEmail(owner.email, { firstName: owner.first_name, jobTitle: closedByAdmin.jobTitle, reason: 'admin', jobId: closedByAdmin.jobId });
-  }
-  return result;
 }
 
 /** A posting that has received applications is kept (close it instead) so students' records are never destroyed. */

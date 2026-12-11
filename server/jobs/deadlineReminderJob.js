@@ -6,7 +6,6 @@
 const { query } = require('../config/db');
 const { scoreJob } = require('../services/recommendationService');
 const { createNotification } = require('../services/notificationService');
-const emailService = require('../services/emailService');
 const settings = require('../services/settingsService');
 
 const WINDOWS = [3, 1]; // days before the deadline, largest first
@@ -28,7 +27,7 @@ async function sendDeadlineReminders() {
 
   const ids = postings.map((p) => p.id);
   const students = (await query(
-    `SELECT u.id, u.email, u.first_name, sp.skills, sp.educational_background
+    `SELECT u.id, sp.skills, sp.educational_background
        FROM users u JOIN student_profiles sp ON sp.user_id = u.id
       WHERE u.role = 'student' AND u.account_status = 'active'`)).rows;
   const applied = new Set((await query('SELECT student_id, job_posting_id FROM applications WHERE job_posting_id = ANY($1)', [ids])).rows.map((r) => `${r.student_id}:${r.job_posting_id}`));
@@ -58,9 +57,6 @@ async function sendDeadlineReminders() {
       await createNotification({ query }, {
         userId: s.id, type: 'deadline_reminder', title: 'Application deadline approaching', jobId: p.id,
         message: `${p.title} at ${p.organization_name} ${whenText(p.days_left)}. It matches your profile and you have not applied yet.`,
-      });
-      await emailService.sendDeadlineReminderEmail(s.email, {
-        firstName: s.first_name, jobTitle: p.title, organization: p.organization_name, deadline: p.deadline, daysLeft: p.days_left, jobId: p.id,
       });
       sent += 1;
     }

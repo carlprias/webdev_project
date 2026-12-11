@@ -3,7 +3,6 @@ const { query, withTransaction } = require('../config/db');
 const HttpError = require('../utils/httpError');
 const { hashPassword } = require('../utils/password');
 const { parsePagination, likePattern, pageMeta } = require('../utils/pagination');
-const emailService = require('./emailService');
 const { logActivity } = require('./activityService');
 
 const ROLES = ['student', 'employer', 'admin'];
@@ -87,7 +86,6 @@ async function createAccount(actor, d, ip) {
     await logActivity({ userId: actor.id, action: 'ACCOUNT_CREATED', description: `Created ${d.role} account for ${d.email}.`, ip }, client);
     return rows[0];
   });
-  await emailService.sendAccountCreatedEmail(user.email, user.first_name, user.role);
   return getUser(user.id);
 }
 

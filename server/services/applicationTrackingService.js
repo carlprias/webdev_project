@@ -4,7 +4,6 @@ const { parsePagination, likePattern, pageMeta } = require('../utils/pagination'
 const { cleanMultiline } = require('../validators/common');
 const { logActivity } = require('./activityService');
 const { notifyStatusChange } = require('./notificationService');
-const emailService = require('./emailService');
 
 const STATUSES = ['pending', 'shortlisted', 'accepted', 'rejected'];
 const SORTS = {
@@ -167,10 +166,8 @@ async function updateStatus(user, id, status, remarksInput, ip) {
 
   return withTransaction(async (client) => {
     const { rows } = await client.query(
-      `SELECT a.id, a.student_id, a.application_status, a.application_reference, j.id AS job_id, j.title, j.employer_id, ep.organization_name,
-              su.email AS student_email, su.first_name AS student_first_name
+      `SELECT a.id, a.student_id, a.application_status, a.application_reference, j.id AS job_id, j.title, j.employer_id, ep.organization_name
          FROM applications a JOIN job_postings j ON j.id = a.job_posting_id JOIN employer_profiles ep ON ep.user_id = j.employer_id
-         JOIN users su ON su.id = a.student_id
         WHERE a.id = $1 FOR UPDATE OF a`,
       [/^\d{1,18}$/.test(String(id)) ? id : 0]
     );
@@ -188,13 +185,7 @@ async function updateStatus(user, id, status, remarksInput, ip) {
     });
     await logActivity({ userId: user.id, action: 'APPLICATION_STATUS_CHANGED', description: `Changed application ${a.application_reference} from ${a.application_status} to ${status}.`, ip }, client);
     return a;
-  }).then(async (a) => {
-    // After the commit: the email can fail without affecting the status change.
-    await emailService.sendStatusChangeEmail(a.student_email, {
-      firstName: a.student_first_name, jobTitle: a.title, organization: a.organization_name, status, remarks, applicationId: a.id,
-    });
-    return getApplication(user, a.id);
-  });
+  }).then((a) => getApplication(user, a.id));
 }
 
 module.exports = { listApplications, getApplication, getHistory, updateStatus, STATUSES };

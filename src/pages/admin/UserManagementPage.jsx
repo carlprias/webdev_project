@@ -114,7 +114,7 @@ export default function UserManagementPage({ title, description, fixedRole = '' 
         <CreateAccountModal
           defaultRole={fixedRole || 'employer'} lockRole={fixedRole === 'employer'}
           onClose={() => setCreating(false)}
-          onCreated={() => { setNotice('Account created. The user was emailed instructions to set a password.'); load(); }}
+          onCreated={() => { setNotice('Account created. The user can set a password from the Forgot password page.'); load(); }}
         />
       )}
     </>

@@ -5,7 +5,6 @@ const { cleanText } = require('../validators/common');
 const { DISPLAY_STATUS } = require('./postingService');
 const { createNotification } = require('./notificationService');
 const { logActivity } = require('./activityService');
-const emailService = require('./emailService');
 
 const SORTS = {
   recent: 'j.created_at DESC, j.id DESC',
@@ -101,7 +100,7 @@ async function removePosting(actor, id, reasonInput, ip) {
   if (reason.length > 500) throw new HttpError(400, 'The reason must be 500 characters or fewer.', 'VALIDATION_ERROR', { reason: 'Must be 500 characters or fewer.' });
   if (!/^\d{1,18}$/.test(String(id))) throw new HttpError(404, 'Posting not found.', 'NOT_FOUND');
 
-  const info = await withTransaction(async (client) => {
+  await withTransaction(async (client) => {
     const { rows } = await client.query('SELECT id, title, employer_id, posting_status, removed_at FROM job_postings WHERE id = $1 FOR UPDATE', [id]);
     const r = rows[0];
     if (!r) throw new HttpError(404, 'Posting not found.', 'NOT_FOUND');
@@ -117,10 +116,7 @@ async function removePosting(actor, id, reasonInput, ip) {
       message: `Your posting "${r.title}" was removed. Reason: ${reason}`,
     });
     await logActivity({ userId: actor.id, action: 'POSTING_REMOVED', description: `Removed posting #${r.id} "${r.title}". Reason: ${reason}`, ip }, client);
-    return r;
   });
-  const owner = (await query('SELECT email, first_name FROM users WHERE id = $1', [info.employer_id])).rows[0];
-  if (owner) await emailService.sendPostingRemovedEmail(owner.email, { firstName: owner.first_name, jobTitle: info.title, reason });
   return getPosting(id);
 }
 

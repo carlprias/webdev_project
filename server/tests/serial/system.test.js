@@ -6,7 +6,6 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { pool } = require('../../config/db');
 const config = require('../../config/env');
-const emailService = require('../../services/emailService');
 const { closeExpiredPostings } = require('../../jobs/autoCloseJob');
 const { sendDeadlineReminders } = require('../../jobs/deadlineReminderJob');
 const { startServer, seedUser, query } = require('../helpers');
@@ -15,12 +14,6 @@ const stamp = Date.now();
 const email = (n) => `p9s${n}${stamp}@test.example`;
 const SKILL = `ZQ${stamp}`;
 let srv; const ids = {}; const job = {}; const jar = {};
-
-// capture the emails the in-process jobs would send
-const captured = [];
-for (const fn of ['sendDeadlineReminderEmail', 'sendPostingClosedEmail']) {
-  emailService[fn] = async (to, d) => { captured.push({ fn, to, d }); return true; };
-}
 
 async function addJob(employerId, key, o = {}) {
   const d = { status: 'open', openOffset: -5, deadlineOffset: 10, skills: ['Filing'], ...o };
@@ -55,7 +48,6 @@ test('auto-close persists "closed" for expired open postings only, and audits it
   const mk = (title, off, status = 'open') => addJob(ids.eR, title, { openOffset: -30, deadlineOffset: off, status });
   const expired = await mk('Expired', -1); const today = await mk('Due Today', 0); const future = await mk('Future', 5);
   const draft = (await query(`INSERT INTO job_postings (employer_id,title,opportunity_type,posting_status,opening_date,deadline) VALUES ($1,$2,'job','draft',CURRENT_DATE - 30,CURRENT_DATE - 1) RETURNING id`, [ids.eR, `P9S ${stamp} OldDraft`])).rows[0].id;
-  captured.length = 0;
   assert.ok((await closeExpiredPostings()) >= 1);
   const st = async (id) => (await query('SELECT posting_status FROM job_postings WHERE id=$1', [id])).rows[0].posting_status;
   assert.equal(await st(expired), 'closed');
@@ -68,8 +60,6 @@ test('auto-close persists "closed" for expired open postings only, and audits it
   const n = (await notes(ids.eR, 'posting_closed')).filter((x) => x.related_job_posting_id === String(expired));
   assert.equal(n.length, 1);
   assert.equal(n[0].title, 'Posting closed automatically');
-  const mails = captured.filter((c) => c.fn === 'sendPostingClosedEmail' && c.to === email('er') && c.d.jobId === expired);
-  assert.equal(mails.length, 1); assert.equal(mails[0].d.reason, 'deadline');
   assert.equal(await closeExpiredPostings(), 0, 'idempotent');
   assert.equal((await notes(ids.eR, 'posting_closed')).filter((x) => x.related_job_posting_id === String(expired)).length, 1);
 });
@@ -89,7 +79,6 @@ test('deadline reminders: only matching students who have not applied, for open 
   await query(`UPDATE job_postings SET removed_at = NOW(), removal_reason = 'test' WHERE id = $1`, [job.rRemoved]);
   await query(`INSERT INTO applications (student_id, job_posting_id, application_reference, resume_path) VALUES ($1,$2,$3,'applications/none.pdf')`, [ids.sc, job.r3, `P9S-${stamp}-C3`]);
 
-  captured.length = 0;
   await sendDeadlineReminders();
   const title = (k) => `P9S ${stamp} ${k}`;
   const aMsgs = (await notes(ids.sa, 'deadline_reminder')).map((n) => n.message);
@@ -101,9 +90,6 @@ test('deadline reminders: only matching students who have not applied, for open 
   const cMsgs = (await notes(ids.sc, 'deadline_reminder')).map((n) => n.message);
   assert.equal(cMsgs.length, 2, 'no reminder for the posting sC already applied to');
   assert.ok(!cMsgs.some((m) => m.startsWith(title('R3'))));
-  assert.equal(captured.filter((c) => c.to === email('sa')).length, 3);
-  assert.equal(captured.filter((c) => c.to === email('sc')).length, 2);
-  assert.deepEqual(captured.filter((c) => c.to === email('sa')).map((c) => c.d.daysLeft).sort(), [0, 1, 3]);
 });
 
 test('each reminder is sent once; the 1-day reminder follows the 3-day one; overlapping runs never double-send', async () => {
@@ -113,10 +99,8 @@ test('each reminder is sent once; the 1-day reminder follows the 3-day one; over
   assert.equal(await count(ids.sa), before, 'running again sends nothing new');
 
   await query('UPDATE job_postings SET deadline = CURRENT_DATE + 1 WHERE id = $1', [job.r3]); // a day passes
-  captured.length = 0;
   await sendDeadlineReminders();
   assert.equal(await count(ids.sa), before + 1, 'the closer window triggers one more reminder');
-  assert.equal(captured.filter((c) => c.to === email('sa')).length, 1);
   await sendDeadlineReminders();
   assert.equal(await count(ids.sa), before + 1);
   assert.deepEqual((await query('SELECT days_before FROM deadline_reminders WHERE user_id=$1 AND job_posting_id=$2 ORDER BY 1', [ids.sa, job.r3])).rows.map((r) => r.days_before), [1, 3]);
@@ -124,10 +108,8 @@ test('each reminder is sent once; the 1-day reminder follows the 3-day one; over
   ids.sd = await seedUser(email('sd'), 'student', { first: 'Di' });
   await query('UPDATE student_profiles SET skills = $2 WHERE user_id = $1', [ids.sd, [SKILL]]);
   job.r2 = await addJob(ids.eR, 'R2', { skills: [SKILL], deadlineOffset: 2 });
-  captured.length = 0;
   await Promise.all([sendDeadlineReminders(), sendDeadlineReminders(), sendDeadlineReminders()]);
   assert.equal((await notes(ids.sd, 'deadline_reminder')).filter((n) => n.related_job_posting_id === String(job.r2)).length, 1, 'exactly one notification');
-  assert.equal(captured.filter((c) => c.to === email('sd') && c.d.jobId === job.r2).length, 1, 'exactly one email');
 });
 
 test('a removed posting never triggers reminders', async () => {
@@ -139,12 +121,10 @@ test('System Settings: editable switches plus a read-only view of the configurat
   assert.equal(r.status, 200);
   assert.deepEqual(r.json.settings, { registrationEnabled: true, deadlineRemindersEnabled: true });
   const rt = r.json.runtime;
-  assert.equal(rt.otpExpiryMinutes, config.otpTtlMinutes);
   assert.equal(rt.autoCloseIntervalMinutes, 0, 'reports the running server: test servers have their schedulers switched off');
   assert.equal(rt.reminderIntervalMinutes, 0);
-  assert.equal(typeof rt.emailConfigured, 'boolean');
   const text = JSON.stringify(r.json);
-  for (const secret of [config.jwtSecret, config.otpPepper, config.databaseUrl, config.smtp.pass].filter(Boolean)) assert.equal(text.includes(secret), false, 'no secrets in the response');
+  for (const secret of [config.jwtSecret, config.databaseUrl].filter(Boolean)) assert.equal(text.includes(secret), false, 'no secrets in the response');
   assert.equal((await srv.api('/settings/public', { method: 'GET' })).json.registrationEnabled, true);
 });
 
@@ -188,7 +168,6 @@ test('turning reminders off stops the job and the manual run; turning them on re
   assert.equal(manual.status, 409); assert.equal(manual.json.code, 'REMINDERS_DISABLED');
 
   await setSettings({ deadlineRemindersEnabled: true });
-  captured.length = 0;
   assert.ok((await sendDeadlineReminders()) >= 1);
   assert.equal(await mine(), 1, 'and sends once it is back on');
 });

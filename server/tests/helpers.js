@@ -1,4 +1,4 @@
-/* Shared helpers: spawn the API on a test port, call it, read password-reset codes from dev-mode email output. */
+/* Shared helpers: spawn the API on a test port and call it. */
 const { spawn } = require('node:child_process');
 require('dotenv').config();
 const { query } = require('../config/db');
@@ -11,11 +11,10 @@ async function startServer(port, extraEnv = {}) {
   let log = '';
   const proc = spawn('node', ['server/server.js'], {
     env: {
-      ...process.env, PORT: String(port), OTP_RESEND_COOLDOWN_SECONDS: '1',
-      LOGIN_RATE_LIMIT_MAX: '500', OTP_RATE_LIMIT_MAX: '500', RESET_RATE_LIMIT_MAX: '500', REGISTER_RATE_LIMIT_MAX: '500',
+      ...process.env, PORT: String(port),
+      LOGIN_RATE_LIMIT_MAX: '500', RESET_RATE_LIMIT_MAX: '500', REGISTER_RATE_LIMIT_MAX: '500',
       // Background jobs are switched off in test servers; tests run them directly so results never depend on timing.
       AUTO_CLOSE_INTERVAL_MINUTES: '0', REMINDER_INTERVAL_MINUTES: '0',
-      SMTP_HOST: '',
       ...extraEnv,
     },
   });
@@ -34,23 +33,13 @@ async function startServer(port, extraEnv = {}) {
     return { status: res.status, json, buf, headers: res.headers, setCookies: res.headers.getSetCookie ? res.headers.getSetCookie() : [] };
   }
 
-  const lastOtp = async (email) => {
-    const re = new RegExp(`To: ${email.replace(/\./g, '\\.')}\\n\\s+[^\\n]*OTP (\\d{6})`, 'g');
-    for (let i = 0; i < 30; i++) {
-      const m = [...log.matchAll(re)];
-      if (m.length) return m[m.length - 1][1];
-      await sleep(100);
-    }
-    throw new Error(`No OTP captured for ${email}`);
-  };
-
   async function loginAs(email, password = PASSWORD) {
     const result = await api('/auth/login', { body: { email, password } });
     if (result.status !== 200) throw new Error(`login failed ${result.status} ${JSON.stringify(result.json)}`);
     return result.setCookies.map((c) => c.split(';')[0]).join('; ');
   }
 
-  return { api, lastOtp, loginAs, getLog: () => log, stop: () => proc.kill() };
+  return { api, loginAs, getLog: () => log, stop: () => proc.kill() };
 }
 
 /** Inserts an active, verified user directly (tests only). */

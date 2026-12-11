@@ -7,7 +7,7 @@ import { parseApiError } from '../../utils/errors';
 
 const SWITCHES = [
   { key: 'registrationEnabled', label: 'Allow new student registration', help: 'When off, the registration page tells visitors that sign-ups are closed. Existing users can still sign in.' },
-  { key: 'deadlineRemindersEnabled', label: 'Send deadline reminders', help: 'Emails and notifies students whose profile matches an opening that closes within 3 days, if they have not applied.' },
+  { key: 'deadlineRemindersEnabled', label: 'Send deadline reminders', help: 'Notifies students whose profile matches an opening that closes within 3 days, if they have not applied.' },
 ];
 const lastRun = (r) => (r?.at ? `${new Date(r.at).toLocaleString()} (${r.count} affected)` : 'Not run since the server started');
 
@@ -43,8 +43,7 @@ export default function SystemSettingsPage() {
   };
 
   const rows = [
-    ['Environment', runtime.environment], ['Email delivery', runtime.emailConfigured ? 'Configured (SMTP)' : 'Not configured (emails are printed to the server console)'],
-    ['Sign-in code validity', `${runtime.otpExpiryMinutes} minutes`], ['Sign-in code attempts', runtime.otpMaxAttempts], ['Resend cooldown', `${runtime.otpResendCooldownSeconds} seconds`],
+    ['Environment', runtime.environment],
     ['Login lockout', `after ${runtime.maxFailedLogins} wrong passwords, for ${runtime.lockoutMinutes} minutes`], ['Session token lifetime', `${runtime.accessTokenMinutes} minutes (renewed automatically)`],
     ['Automatic closing runs', runtime.autoCloseIntervalMinutes ? `every ${runtime.autoCloseIntervalMinutes} minutes` : 'Off'], ['Reminder job runs', runtime.reminderIntervalMinutes ? `every ${runtime.reminderIntervalMinutes} minutes` : 'Off'],
     ['Upload limits', `resume ${runtime.uploadLimits.resumeMB} MB, application files ${runtime.uploadLimits.applicationFileMB} MB, images ${runtime.uploadLimits.imageMB} MB`],

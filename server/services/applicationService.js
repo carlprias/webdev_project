@@ -3,7 +3,6 @@ const { query, withTransaction } = require('../config/db');
 const HttpError = require('../utils/httpError');
 const files = require('./fileService');
 const { logActivity } = require('./activityService');
-const emailService = require('./emailService');
 const { createNotification } = require('./notificationService');
 const { validateApplicationInput, missingRequiredDocuments } = require('../validators/applicationValidators');
 
@@ -133,7 +132,6 @@ async function submitApplication(student, body, uploaded, ip) {
       const docs = (await client.query('SELECT id, document_name, document_type FROM application_documents WHERE application_id = $1 ORDER BY id', [applicationId])).rows;
       return {
         oldFiles,
-        mail: { employerId: job.employer_id, jobTitle: job.title, organization: job.organization_name, reference, applicationId, applicantName },
         application: {
           id: applicationId, reference, status: 'pending', appliedAt, resubmitted: !!existing,
           job: { id: job.id, title: job.title, organizationName: job.organization_name },
@@ -142,12 +140,6 @@ async function submitApplication(student, body, uploaded, ip) {
       };
     });
     await Promise.all(result.oldFiles.map((p) => files.deleteStored(p)));
-
-    // Emails go out after the commit and can never undo or fail a submission.
-    const m = result.mail;
-    await emailService.sendApplicationSubmittedEmail(student.email, { firstName: student.firstName, jobTitle: m.jobTitle, organization: m.organization, reference: m.reference, applicationId: m.applicationId });
-    const employer = (await query('SELECT email, first_name FROM users WHERE id = $1', [m.employerId])).rows[0];
-    if (employer) await emailService.sendNewApplicationEmail(employer.email, { firstName: employer.first_name, applicantName: m.applicantName, jobTitle: m.jobTitle, reference: m.reference, applicationId: m.applicationId });
     return result.application;
   } catch (err) {
     // Nothing was committed, so no file belonging to this request may remain on disk.
@@ -165,9 +157,9 @@ async function setResubmission(actor, applicationId, allowed, ip) {
   if (!/^\d{1,18}$/.test(String(applicationId))) throw new HttpError(404, 'Application not found.', 'NOT_FOUND');
   const info = await withTransaction(async (client) => {
     const { rows } = await client.query(
-      `UPDATE applications a SET resubmission_allowed = $2 FROM job_postings j, users u
-        WHERE a.id = $1 AND j.id = a.job_posting_id AND u.id = a.student_id
-        RETURNING a.id, a.application_reference, a.student_id, j.id AS job_id, j.title, u.email, u.first_name`,
+      `UPDATE applications a SET resubmission_allowed = $2 FROM job_postings j
+        WHERE a.id = $1 AND j.id = a.job_posting_id
+        RETURNING a.id, a.application_reference, a.student_id, j.id AS job_id, j.title`,
       [applicationId, allowed]
     );
     const r = rows[0];
@@ -181,7 +173,6 @@ async function setResubmission(actor, applicationId, allowed, ip) {
     await logActivity({ userId: actor.id, action: 'RESUBMISSION_CHANGED', description: `${allowed ? 'Allowed' : 'Revoked'} resubmission for application ${r.application_reference}.`, ip }, client);
     return r;
   });
-  if (allowed) await emailService.sendResubmissionAllowedEmail(info.email, { firstName: info.first_name, jobTitle: info.title, reference: info.application_reference, jobId: info.job_id });
   return { id: info.id, reference: info.application_reference, resubmissionAllowed: allowed };
 }
 

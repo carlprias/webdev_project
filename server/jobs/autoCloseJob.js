@@ -1,7 +1,6 @@
-const { withTransaction, query } = require('../config/db');
+const { withTransaction } = require('../config/db');
 const { logActivity } = require('../services/activityService');
 const { createNotification } = require('../services/notificationService');
-const emailService = require('../services/emailService');
 
 /**
  * Persists "closed" for every open posting whose deadline has passed, tells the employer, and audits it.
@@ -26,10 +25,6 @@ async function closeExpiredPostings() {
     }
     return rows;
   });
-  for (const r of closed) {
-    const owner = (await query('SELECT email, first_name FROM users WHERE id = $1', [r.employer_id])).rows[0];
-    if (owner) await emailService.sendPostingClosedEmail(owner.email, { firstName: owner.first_name, jobTitle: r.title, reason: 'deadline', jobId: r.id });
-  }
   last = { at: new Date().toISOString(), count: closed.length };
   return closed.length;
 }

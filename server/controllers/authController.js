@@ -17,17 +17,8 @@ exports.login = asyncHandler(async (req, res) => {
   res.json({ message: 'Signed in.', user: result.user, redirectTo: result.redirectTo });
 });
 
-exports.resendOtp = asyncHandler(async (req, res) => {
-  res.json(await auth.resendOtp(v.validateResend(req.body)));
-});
-
 exports.forgotPassword = asyncHandler(async (req, res) => {
   res.json(await auth.forgotPassword(v.validateForgotPassword(req.body), ip(req)));
-});
-
-exports.verifyResetOtp = asyncHandler(async (req, res) => {
-  const { email, otp } = v.validateEmailOtp(req.body);
-  res.json(await auth.verifyResetOtp({ email, otp }, ip(req)));
 });
 
 exports.resetPassword = asyncHandler(async (req, res) => {

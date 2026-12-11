@@ -40,23 +40,6 @@ CREATE INDEX idx_users_status ON users(account_status);
 CREATE TRIGGER trg_users_updated BEFORE UPDATE ON users
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
--- 2. otp_verifications ---------------------------------------------------
--- Only a keyed hash of each OTP / reset token is stored, never the value.
--- 'reset_token' rows hold the short-lived token issued after a password-reset OTP is verified.
-CREATE TABLE otp_verifications (
-  id             BIGSERIAL PRIMARY KEY,
-  user_id        BIGINT      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  otp_hash       VARCHAR(128) NOT NULL,
-  purpose        VARCHAR(25) NOT NULL
-                 CHECK (purpose IN ('password_reset', 'reset_token')),
-  expires_at     TIMESTAMPTZ NOT NULL,
-  verified_at    TIMESTAMPTZ,
-  invalidated_at TIMESTAMPTZ,
-  attempts       SMALLINT    NOT NULL DEFAULT 0,
-  created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE INDEX idx_otp_user_purpose ON otp_verifications(user_id, purpose, created_at DESC);
-
 -- Sessions (refresh tokens, hashed) so logout can truly invalidate a session.
 CREATE TABLE sessions (
   id                  BIGSERIAL PRIMARY KEY,

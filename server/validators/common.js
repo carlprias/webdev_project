@@ -32,7 +32,6 @@ const passwordProblems = (p) => {
   return missing;
 };
 
-const isValidOtp = (v) => typeof v === 'string' && /^\d{6}$/.test(v);
 const isValidEmail = (v) => typeof v === 'string' && v.length <= 254 && validator.isEmail(v);
 
 /** Throws a 400 HttpError with a field->message map when `errors` is non-empty. */
@@ -40,4 +39,4 @@ const assertValid = (errors) => {
   if (Object.keys(errors).length) throw new HttpError(400, 'Please correct the highlighted fields.', 'VALIDATION_ERROR', errors);
 };
 
-module.exports = { cleanText, cleanMultiline, normalizeEmail, passwordProblems, isValidOtp, isValidEmail, assertValid };
+module.exports = { cleanText, cleanMultiline, normalizeEmail, passwordProblems, isValidEmail, assertValid };

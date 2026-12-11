@@ -1,7 +1,6 @@
 const { query } = require('../config/db');
 const HttpError = require('../utils/httpError');
 const { hashPassword, verifyPassword } = require('../utils/password');
-const emailService = require('./emailService');
 const { logActivity } = require('./activityService');
 const { toPublicUser } = require('./authService');
 
@@ -26,7 +25,6 @@ async function changePassword(userId, sessionId, { currentPassword, newPassword 
   // Sign out every other device; keep the session making this request.
   await query('UPDATE sessions SET revoked_at = NOW() WHERE user_id = $1 AND id <> $2 AND revoked_at IS NULL', [userId, sessionId]);
   await logActivity({ userId, action: 'PASSWORD_CHANGED', description: 'Password changed from account settings.', ip });
-  await emailService.sendPasswordChangedEmail(user.email, user.first_name);
 }
 
 module.exports = { updatePersonalInfo, changePassword };

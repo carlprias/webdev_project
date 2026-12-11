@@ -11,13 +11,9 @@ async function getSettingsOverview() {
     settings: await settings.getAll(),
     runtime: {
       environment: config.nodeEnv,
-      emailConfigured: !!config.smtp.host,
       autoCloseIntervalMinutes: config.autoCloseIntervalMinutes,
       reminderIntervalMinutes: config.reminderIntervalMinutes,
       accessTokenMinutes: config.accessTokenTtlMinutes,
-      otpExpiryMinutes: config.otpTtlMinutes,
-      otpMaxAttempts: config.otpMaxAttempts,
-      otpResendCooldownSeconds: config.otpResendCooldownSeconds,
       maxFailedLogins: config.maxFailedLogins,
       lockoutMinutes: config.lockoutMinutes,
       uploadLimits: { resumeMB: 5, applicationFileMB: 5, imageMB: 2 },

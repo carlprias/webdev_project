@@ -24,7 +24,7 @@ export default function CreateAccountModal({ defaultRole = 'employer', lockRole 
       : 'Create staff/employer account';
   return (
     <Modal title={lockRole ? title : 'Create account'} onClose={onClose} wide>
-      <Alert type="info">You do not set a password. The new user receives an email explaining how to choose one.</Alert>
+      <Alert type="info">You do not set a password. The new user can set one from the Forgot password page.</Alert>
       <AdminAccountForm defaultRole={defaultRole} lockRole={lockRole} onCreated={onCreated} />
     </Modal>
   );
@@ -176,7 +176,7 @@ function AdminAccountForm({ defaultRole, lockRole, onCreated }) {
         <SelectField label="City/Municipality" options={cities.map(({ code, name }) => ({ value: code, label: name }))} value={cityCode} onChange={selectCity} error={errors.city} disabled={!provinceCode || cityLoading} placeholder={provinceCode ? 'Select…' : 'Select province first'} />
         <SelectField label="Barangay" options={barangays.map(({ code, name }) => ({ value: code, label: name }))} value={form.barangay ? barangays.find((item) => item.name === form.barangay)?.code || '' : ''} onChange={selectBarangay} error={errors.barangay} disabled={!cityCode || barangayLoading} placeholder={cityCode ? 'Select…' : 'Select city/municipality first'} />
         <TextField label="Contact number" type="tel" autoComplete="tel" placeholder="+63" value={form.contactNumber} onChange={update('contactNumber')} error={errors.contactNumber} />
-        <TextField className="span-2" label="Email address" type="email" autoComplete="email" value={form.email} onChange={update('email')} error={errors.email} hint="We email instructions for choosing a password." />
+        <TextField className="span-2" label="Email address" type="email" autoComplete="email" value={form.email} onChange={update('email')} error={errors.email} hint="The user can set their password from the Forgot password page." />
         {!lockRole && <SelectField label="Account type" options={ROLE_CHOICES} value={form.role} onChange={update('role')} error={errors.role} />}
         {(lockRole ? defaultRole : form.role) === 'employer' && <TextField className="span-2" label="Organization or office name" value={form.organizationName} onChange={update('organizationName')} error={errors.organizationName} />}
       </div>

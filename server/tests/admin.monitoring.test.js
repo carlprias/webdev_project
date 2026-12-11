@@ -25,7 +25,7 @@ async function addApp(studentId, jobId, ref, status = 'pending') {
 const get = (p, who) => srv.api(p, { method: 'GET', cookies: who ? jar[who] : '' });
 const send = (method, p, who, body) => srv.api(p, { method, cookies: who ? jar[who] : '', body });
 const titles = (r) => r.json.postings.map((x) => x.title.replace(`${M} `, ''));
-const mailTo = (to) => [...srv.getLog().matchAll(new RegExp(`To: ${to.replace(/\./g, '\\.')}\\n\\s+([^\\n]+)`, 'g'))].map((m) => m[1]);
+const mailTo = null; // removed SMTP email assertions
 
 before(async () => {
   srv = await startServer(4108);
@@ -179,12 +179,11 @@ test('removing an inappropriate posting: validated, hidden from students, locked
   assert.equal((await send('POST', `/admin/jobs/${job.p6}/remove`, 'adm', { reason: 'Again please' })).json.code, 'ALREADY_REMOVED');
 });
 
-test('removal tells the employer (in the system and by email) and is audited; dashboard counts it', async () => {
+test('removal tells the employer in the system and is audited; dashboard counts it', async () => {
   const n = (await query(`SELECT * FROM notifications WHERE user_id=$1 AND notification_type='posting_removed'`, [ids.e2])).rows;
   assert.equal(n.length, 1);
   assert.match(n[0].message, /Misleading pay information/);
   assert.equal(n[0].related_job_posting_id, String(job.p6));
-  assert.deepEqual(mailTo(email('e2')).filter((m) => m.startsWith('Posting removed')), ['Posting removed']);
   assert.equal((await query(`SELECT 1 FROM activity_logs WHERE action='POSTING_REMOVED' AND user_id=$1 AND description LIKE $2`, [ids.adm, `%#${job.p6}%`])).rowCount, 1);
   const d = (await get('/admin/dashboard', 'adm')).json.postings;
   assert.ok(d.removed >= 1 && d.closed >= d.removed);

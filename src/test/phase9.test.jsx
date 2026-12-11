@@ -404,7 +404,7 @@ describe('activity log', () => {
 describe('system settings', () => {
   const overview = (o = {}) => ({
     settings: { registrationEnabled: true, deadlineRemindersEnabled: true },
-    runtime: { environment: 'development', emailConfigured: false, autoCloseIntervalMinutes: 60, reminderIntervalMinutes: 360, accessTokenMinutes: 15, otpExpiryMinutes: 10, otpMaxAttempts: 5, otpResendCooldownSeconds: 60, maxFailedLogins: 5, lockoutMinutes: 15, uploadLimits: { resumeMB: 5, applicationFileMB: 5, imageMB: 2 } },
+    runtime: { environment: 'development', autoCloseIntervalMinutes: 60, reminderIntervalMinutes: 360, accessTokenMinutes: 15, maxFailedLogins: 5, lockoutMinutes: 15, uploadLimits: { resumeMB: 5, applicationFileMB: 5, imageMB: 2 } },
     lastRuns: { autoClose: { at: null, count: 0 }, reminders: { at: new Date().toISOString(), count: 3 } }, ...o,
   });
   it('shows the switches, maintenance with last runs, and the read-only configuration', async () => {
@@ -414,8 +414,6 @@ describe('system settings', () => {
     expect(screen.getByRole('switch', { name: /Send deadline reminders/ })).toBeChecked();
     expect(screen.getByText('Last run: Not run since the server started')).toBeInTheDocument();
     expect(screen.getByText(/\(3 affected\)/)).toBeInTheDocument();
-    expect(screen.getByText('Sign-in code validity').nextSibling).toHaveTextContent('10 minutes');
-    expect(screen.getByText(/emails are printed to the server console/)).toBeInTheDocument();
     expect(screen.getByText('Login lockout').nextSibling).toHaveTextContent('after 5 wrong passwords, for 15 minutes');
   });
   it('saves a switch immediately and reflects the new state', async () => {

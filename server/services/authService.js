@@ -3,15 +3,11 @@ const { query, withTransaction } = require('../config/db');
 const config = require('../config/env');
 const HttpError = require('../utils/httpError');
 const { hashPassword, verifyPassword } = require('../utils/password');
-const { generateResetToken, hashOtp, safeEqualHex } = require('../utils/otp');
 const { signAccessToken, generateRefreshToken, hashRefreshToken } = require('../utils/tokens');
 const { DASHBOARD_PATHS } = require('../utils/roles');
-const otpService = require('./otpService');
-const emailService = require('./emailService');
 const { logActivity } = require('./activityService');
 const settings = require('./settingsService');
 
-const RESET_TOKEN_TTL_MINUTES = 15;
 const GENERIC_CREDENTIALS_ERROR = () => new HttpError(401, 'Incorrect email or password.', 'INVALID_CREDENTIALS');
 
 const toPublicUser = (u) => ({
@@ -140,84 +136,24 @@ async function createSession(userId, { rememberMe, ip, userAgent }) {
   return { sessionId: rows[0].id, refreshToken };
 }
 
-// ---------- Resend ----------
-async function resendOtp({ email, purpose }) {
-  const generic = { message: 'If a code can be sent for this request, it is on its way.' };
-  const user = await findUserByEmail(email);
-  if (!user) return generic;
-
-  const eligible = purpose === 'password_reset' && user.account_status === 'active';
-  // A resend is only honored while a code from the earlier step exists, so this endpoint can't be used to spam inboxes.
-  if (!eligible || !(await otpService.hasPendingOtp(user.id, purpose))) return generic;
-
-  const issued = await otpService.issueOtp(user.id, purpose, { enforce: true });
-  await emailService.sendOtpEmail(user.email, purpose, user.first_name, issued.otp);
-  return { ...generic, expiresInSeconds: issued.expiresInSeconds, resendAvailableInSeconds: issued.resendAvailableInSeconds };
-}
-
 // ---------- Forgot / reset password ----------
 async function forgotPassword({ email }, ip) {
-  const generic = {
-    message: 'If an account exists for that email, we sent a verification code.',
-    expiresInSeconds: config.otpTtlMinutes * 60,
-    resendAvailableInSeconds: config.otpResendCooldownSeconds,
-  };
-  const user = await findUserByEmail(email);
-  if (user && user.account_status === 'active') {
-    const issued = await otpService.issueOtp(user.id, 'password_reset');
-    if (issued.otp) await emailService.sendOtpEmail(user.email, 'password_reset', user.first_name, issued.otp);
-    await logActivity({ userId: user.id, action: 'PASSWORD_RESET_REQUESTED', description: 'Password reset code requested.', ip });
-  }
-  return generic;
-}
-
-async function verifyResetOtp({ email, otp }, ip) {
   const user = await findUserByEmail(email);
   if (!user || user.account_status !== 'active') {
-    throw new HttpError(400, 'This code is invalid, expired, or already used. Request a new code.', 'OTP_INVALID');
+    throw new HttpError(404, 'No active account found with that email address.', 'ACCOUNT_NOT_FOUND', { email: 'No active account found for this email.' });
   }
-  await otpService.consumeOtp(user.id, 'password_reset', otp);
-
-  const token = generateResetToken();
-  await withTransaction(async (client) => {
-    // Invalidate every earlier reset token before issuing the new one.
-    await client.query(
-      `UPDATE otp_verifications SET invalidated_at = NOW()
-        WHERE user_id = $1 AND purpose = 'reset_token' AND verified_at IS NULL AND invalidated_at IS NULL`,
-      [user.id]
-    );
-    await client.query(
-      `INSERT INTO otp_verifications (user_id, otp_hash, purpose, expires_at)
-       VALUES ($1, $2, 'reset_token', NOW() + ($3 || ' minutes')::interval)`,
-      [user.id, hashOtp(user.id, 'reset_token', token), String(RESET_TOKEN_TTL_MINUTES)]
-    );
-  });
-  await logActivity({ userId: user.id, action: 'PASSWORD_RESET_VERIFIED', description: 'Password reset code verified.', ip });
-  return { resetToken: token, expiresInSeconds: RESET_TOKEN_TTL_MINUTES * 60 };
+  await logActivity({ userId: user.id, action: 'PASSWORD_RESET_REQUESTED', description: 'Password reset requested.', ip });
+  return { message: 'Account found. Choose a new password.', email: user.email };
 }
 
-async function resetPassword({ email, resetToken, password }, ip) {
-  const invalid = () => new HttpError(400, 'Your reset session has expired. Start the password reset again.', 'RESET_TOKEN_INVALID');
+async function resetPassword({ email, password }, ip) {
   const user = await findUserByEmail(email);
-  if (!user || user.account_status !== 'active') throw invalid();
+  if (!user || user.account_status !== 'active') {
+    throw new HttpError(404, 'No active account found with that email address.', 'ACCOUNT_NOT_FOUND');
+  }
 
   const passwordHash = await hashPassword(password);
   await withTransaction(async (client) => {
-    const { rows } = await client.query(
-      `SELECT id, otp_hash FROM otp_verifications
-        WHERE user_id = $1 AND purpose = 'reset_token' AND verified_at IS NULL AND invalidated_at IS NULL AND expires_at > NOW()
-        ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
-      [user.id]
-    );
-    const row = rows[0];
-    if (!row || !safeEqualHex(row.otp_hash, hashOtp(user.id, 'reset_token', resetToken))) throw invalid();
-
-    await client.query('UPDATE otp_verifications SET verified_at = NOW() WHERE id = $1', [row.id]);
-    await client.query(
-      `UPDATE otp_verifications SET invalidated_at = NOW()
-        WHERE user_id = $1 AND purpose IN ('password_reset', 'reset_token') AND verified_at IS NULL AND invalidated_at IS NULL`,
-      [user.id]
-    );
     await client.query(
       'UPDATE users SET password_hash = $2, failed_login_attempts = 0, locked_until = NULL WHERE id = $1',
       [user.id, passwordHash]
@@ -225,7 +161,6 @@ async function resetPassword({ email, resetToken, password }, ip) {
     await client.query('UPDATE sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL', [user.id]);
     await logActivity({ userId: user.id, action: 'PASSWORD_RESET', description: 'Password changed through password recovery.', ip }, client);
   });
-  await emailService.sendPasswordChangedEmail(user.email, user.first_name);
 }
 
 // ---------- Sessions ----------
@@ -269,6 +204,6 @@ async function getCurrentUser(userId) {
 }
 
 module.exports = {
-  register, login, resendOtp, forgotPassword, verifyResetOtp,
+  register, login, forgotPassword,
   resetPassword, refreshSession, logout, getCurrentUser, toPublicUser,
 };

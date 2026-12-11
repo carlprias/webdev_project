@@ -21,8 +21,8 @@ export default function ForgotPasswordPage() {
     setError('');
     setLoading(true);
     try {
-      const res = await authService.forgotPassword(email.trim());
-      navigate('/reset-password', { state: { email: email.trim().toLowerCase(), expiresInSeconds: res.expiresInSeconds, resendAvailableInSeconds: res.resendAvailableInSeconds } });
+      await authService.forgotPassword(email.trim());
+      navigate('/reset-password', { state: { email: email.trim().toLowerCase() } });
     } catch (err) {
       setFormError(parseApiError(err).message);
     } finally {
@@ -33,11 +33,11 @@ export default function ForgotPasswordPage() {
   return (
     <div className="auth-card">
       <h1>Forgot your password?</h1>
-      <p className="lead">Enter your registered email and we will send a verification code.</p>
+      <p className="lead">Enter your registered email to reset your password.</p>
       <Alert type="error">{formError}</Alert>
       <form onSubmit={submit} noValidate className="stack">
         <TextField label="Email address" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={error} autoFocus />
-        <Button type="submit" block loading={loading}>Send code</Button>
+        <Button type="submit" block loading={loading}>Continue</Button>
       </form>
       <div className="auth-footer"><p><Link to="/login">Back to sign in</Link></p></div>
     </div>
