@@ -164,13 +164,15 @@ test('employer: applicant details share recruitment information only', async () 
 });
 
 test('status change: updates the application, records history, notifies the student and is audited', async () => {
-  const r = await patch(app.a1, { status: 'shortlisted', remarks: 'Looks <b>good</b>' }, 'a');
+  const interviewScheduledAt = new Date(Date.now() + 86400000).toISOString();
+  const r = await patch(app.a1, { status: 'shortlisted', remarks: 'Looks <b>good</b>', interviewScheduledAt }, 'a');
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.equal(r.json.application.status, 'shortlisted');
   assert.equal((await query('SELECT application_status FROM applications WHERE id=$1', [app.a1])).rows[0].application_status, 'shortlisted');
 
-  const h = (await query('SELECT previous_status, new_status, changed_by, remarks, changed_at FROM application_status_history WHERE application_id=$1 ORDER BY id DESC LIMIT 1', [app.a1])).rows[0];
+  const h = (await query('SELECT previous_status, new_status, changed_by, remarks, changed_at, interview_scheduled_at FROM application_status_history WHERE application_id=$1 ORDER BY id DESC LIMIT 1', [app.a1])).rows[0];
   assert.deepEqual([h.previous_status, h.new_status, h.changed_by, h.remarks], ['pending', 'shortlisted', String(ids.a), 'Looks good']);
+  assert.equal(new Date(h.interview_scheduled_at).toISOString(), interviewScheduledAt);
   assert.ok(Date.now() - new Date(h.changed_at).getTime() < 60000, 'timestamp recorded');
 
   const n = (await query(`SELECT * FROM notifications WHERE user_id=$1 AND related_application_id=$2`, [ids.s1, app.a1])).rows;
@@ -178,6 +180,7 @@ test('status change: updates the application, records history, notifies the stud
   assert.equal(n[0].notification_type, 'application_status');
   assert.equal(n[0].title, 'Application shortlisted');
   assert.match(n[0].message, new RegExp(`P7 ${stamp} Open A at P7 ${stamp} Alpha has been shortlisted`));
+  assert.match(n[0].message, /An interview has been scheduled/);
   assert.match(n[0].message, /Employer remarks: Looks good/);
   assert.equal(n[0].is_read, false);
   assert.equal(n[0].related_job_posting_id, String(job.a1));
@@ -189,17 +192,25 @@ test('status change: updates the application, records history, notifies the stud
   const tl = (await get(`/students/applications/${app.a1}`, 's1')).json.application.history;
   assert.deepEqual(tl.map((x) => x.newStatus), ['pending', 'shortlisted']);
   assert.equal(tl[1].remarks, 'Looks good');
+  assert.equal(tl[1].interviewScheduledAt, interviewScheduledAt);
 });
 
-test('status changes can move in any direction, and history stays an unbroken chain', async () => {
-  for (const [s, remarks] of [['accepted', undefined], ['rejected', 'Position filled'], ['pending', 'Reopened for review'], ['shortlisted', '']]) {
-    assert.equal((await patch(app.a1, { status: s, remarks }, 'a')).status, 200, s);
+test('status changes preserve history without moving back to pending', async () => {
+  for (const [s, remarks] of [['accepted', undefined], ['rejected', 'Position filled'], ['shortlisted', '']]) {
+    const interviewScheduledAt = s === 'shortlisted' ? new Date(Date.now() + 172800000).toISOString() : undefined;
+    assert.equal((await patch(app.a1, { status: s, remarks, interviewScheduledAt }, 'a')).status, 200, s);
   }
   const hist = (await get(`/applications/${app.a1}/history`, 'a')).json.history;
-  assert.deepEqual(hist.map((x) => x.newStatus), ['pending', 'shortlisted', 'accepted', 'rejected', 'pending', 'shortlisted']);
+  assert.deepEqual(hist.map((x) => x.newStatus), ['pending', 'shortlisted', 'accepted', 'rejected', 'shortlisted']);
   hist.slice(1).forEach((x, i) => assert.equal(x.previousStatus, hist[i].newStatus, `entry ${i + 1} continues from the previous one`));
   assert.equal(hist.at(-1).remarks, null, 'empty remarks are stored as none');
-  assert.equal((await query(`SELECT COUNT(*)::int n FROM notifications WHERE user_id=$1 AND related_application_id=$2`, [ids.s1, app.a1])).rows[0].n, 5, 'one notification per change');
+  assert.equal((await query(`SELECT COUNT(*)::int n FROM notifications WHERE user_id=$1 AND related_application_id=$2`, [ids.s1, app.a1])).rows[0].n, 4, 'one notification per change');
+  const pending = await patch(app.a1, { status: 'pending' }, 'a');
+  assert.equal(pending.status, 400);
+  assert.equal(pending.json.code, 'INVALID_STATUS_TRANSITION');
+  assert.equal((await query('SELECT application_status FROM applications WHERE id=$1', [app.a1])).rows[0].application_status, 'shortlisted');
+  assert.equal((await query('SELECT COUNT(*)::int n FROM application_status_history WHERE application_id=$1', [app.a1])).rows[0].n, hist.length);
+  assert.equal((await query('SELECT COUNT(*)::int n FROM notifications WHERE related_application_id=$1', [app.a1])).rows[0].n, 4);
 });
 
 test('invalid status changes are rejected and change nothing', async () => {
@@ -208,6 +219,18 @@ test('invalid status changes are rejected and change nothing', async () => {
   assert.equal((await patch(app.a2, { status: 'hired' }, 'a')).status, 400);
   assert.equal((await patch(app.a2, {}, 'a')).status, 400);
   assert.equal((await patch(app.a2, { status: 'rejected', remarks: 'x'.repeat(1001) }, 'a')).status, 400);
+  assert.equal((await patch(app.a2, { status: 'shortlisted' }, 'a')).status, 400, 'shortlisting requires an interview time');
+  assert.equal((await patch(app.a2, { status: 'shortlisted', interviewScheduledAt: 'not-a-date' }, 'a')).status, 400);
+  assert.equal((await patch(app.a2, { status: 'shortlisted', interviewScheduledAt: new Date(Date.now() - 86400000).toISOString() }, 'a')).status, 400);
+  assert.equal((await patch(app.a2, { status: 'rejected', interviewScheduledAt: new Date(Date.now() + 86400000).toISOString() }, 'a')).status, 400, 'only a shortlist can include an interview time');
+  const historyBefore = (await query('SELECT COUNT(*)::int n FROM application_status_history WHERE application_id=$1', [app.a3])).rows[0].n;
+  const notificationsBefore = (await query('SELECT COUNT(*)::int n FROM notifications WHERE related_application_id=$1', [app.a3])).rows[0].n;
+  const cannotMoveBack = await patch(app.a3, { status: 'pending' }, 'a');
+  assert.equal(cannotMoveBack.status, 400);
+  assert.equal(cannotMoveBack.json.code, 'INVALID_STATUS_TRANSITION');
+  assert.equal((await query('SELECT application_status s FROM applications WHERE id=$1', [app.a3])).rows[0].s, 'shortlisted');
+  assert.equal((await query('SELECT COUNT(*)::int n FROM application_status_history WHERE application_id=$1', [app.a3])).rows[0].n, historyBefore);
+  assert.equal((await query('SELECT COUNT(*)::int n FROM notifications WHERE related_application_id=$1', [app.a3])).rows[0].n, notificationsBefore);
   assert.equal((await query('SELECT COUNT(*)::int n FROM application_status_history WHERE application_id=$1', [app.a2])).rows[0].n, before);
   assert.equal((await query('SELECT application_status s FROM applications WHERE id=$1', [app.a2])).rows[0].s, 'pending');
   assert.equal((await query('SELECT COUNT(*)::int n FROM notifications WHERE related_application_id=$1', [app.a2])).rows[0].n, 0);

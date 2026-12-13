@@ -115,7 +115,8 @@ async function loadAccessible(user, id, { asApplicant = false } = {}) {
 async function getHistory(user, id, row, { asApplicant = false } = {}) {
   const r = row || (await loadAccessible(user, id, { asApplicant }));
   const { rows } = await query(
-    `SELECT h.id, h.previous_status, h.new_status, h.remarks, h.changed_at, h.changed_by, hu.role AS actor_role, hu.first_name, hu.last_name, hep.organization_name
+    `SELECT h.id, h.previous_status, h.new_status, h.remarks, h.changed_at, h.changed_by, h.interview_scheduled_at,
+            hu.role AS actor_role, hu.first_name, hu.last_name, hep.organization_name
        FROM application_status_history h
        LEFT JOIN users hu ON hu.id = h.changed_by
        LEFT JOIN employer_profiles hep ON hep.user_id = hu.id
@@ -128,7 +129,15 @@ async function getHistory(user, id, row, { asApplicant = false } = {}) {
     if (asApplicant && String(h.changed_by) === String(user.id)) name = 'You';
     else if (canSeeApplicant(user) && !asApplicant) name = h.first_name ? `${h.first_name} ${h.last_name}` : null;
     else name = h.actor_role === 'student' ? 'You' : h.actor_role === 'employer' ? h.organization_name : 'Administrator';
-    return { id: h.id, previousStatus: h.previous_status, newStatus: h.new_status, remarks: h.remarks, changedAt: h.changed_at, changedBy: { role: h.actor_role, name } };
+    return {
+      id: h.id,
+      previousStatus: h.previous_status,
+      newStatus: h.new_status,
+      remarks: h.remarks,
+      interviewScheduledAt: h.interview_scheduled_at,
+      changedAt: h.changed_at,
+      changedBy: { role: h.actor_role, name },
+    };
   });
 }
 
@@ -158,13 +167,26 @@ async function getApplication(user, id, { asApplicant = false } = {}) {
 }
 
 /**
- * Only the employer who owns the posting decides applications. Administrators can monitor but not decide,
- * so responsibility for reviewing applicants stays with the employer.
+ * The posting's employer decides applications; shortlisting requires an interview time,
+ * and applications cannot be moved back to pending. Administrators can monitor only.
  */
-async function updateStatus(user, id, status, remarksInput, ip) {
-  if (!STATUSES.includes(status)) throw new HttpError(400, 'Status must be pending, shortlisted, accepted or rejected.', 'VALIDATION_ERROR', { status: 'Choose a valid status.' });
+async function updateStatus(user, id, status, remarksInput, interviewScheduledAtInput, ip) {
+  if (!STATUSES.includes(status)) throw new HttpError(400, 'Status must be shortlisted, accepted or rejected.', 'VALIDATION_ERROR', { status: 'Choose a valid status.' });
   const remarks = cleanMultiline(remarksInput) || null;
   if (remarks && remarks.length > 1000) throw new HttpError(400, 'Remarks must be 1000 characters or fewer.', 'VALIDATION_ERROR', { remarks: 'Remarks must be 1000 characters or fewer.' });
+  let interviewScheduledAt = null;
+  if (status === 'shortlisted') {
+    const scheduledDate = typeof interviewScheduledAtInput === 'string' ? new Date(interviewScheduledAtInput) : null;
+    if (!scheduledDate || !Number.isFinite(scheduledDate.getTime()) || scheduledDate.toISOString() !== interviewScheduledAtInput) {
+      throw new HttpError(400, 'A valid interview date and time is required when shortlisting.', 'VALIDATION_ERROR', { interviewScheduledAt: 'Choose a valid interview date and time.' });
+    }
+    if (scheduledDate.getTime() <= Date.now()) {
+      throw new HttpError(400, 'The interview date and time must be in the future.', 'VALIDATION_ERROR', { interviewScheduledAt: 'Choose a future interview date and time.' });
+    }
+    interviewScheduledAt = scheduledDate.toISOString();
+  } else if (interviewScheduledAtInput !== undefined && interviewScheduledAtInput !== null && interviewScheduledAtInput !== '') {
+    throw new HttpError(400, 'An interview schedule can only be provided when shortlisting.', 'VALIDATION_ERROR', { interviewScheduledAt: 'Only set an interview schedule when shortlisting.' });
+  }
 
   return withTransaction(async (client) => {
     const { rows } = await client.query(
@@ -176,14 +198,22 @@ async function updateStatus(user, id, status, remarksInput, ip) {
     const a = rows[0];
     if (!a || String(a.employer_id) !== String(user.id)) throw new HttpError(404, 'Application not found.', 'NOT_FOUND');
     if (a.application_status === status) throw new HttpError(400, `The application is already ${status}.`, 'VALIDATION_ERROR', { status: `Already ${status}.` });
+    if (status === 'pending') throw new HttpError(400, 'Applications cannot be moved back to pending.', 'INVALID_STATUS_TRANSITION', { status: 'An application cannot be moved back to pending.' });
 
     await client.query('UPDATE applications SET application_status = $2 WHERE id = $1', [a.id, status]);
     await client.query(
-      'INSERT INTO application_status_history (application_id, previous_status, new_status, changed_by, remarks) VALUES ($1,$2,$3,$4,$5)',
-      [a.id, a.application_status, status, user.id, remarks]
+      'INSERT INTO application_status_history (application_id, previous_status, new_status, changed_by, remarks, interview_scheduled_at) VALUES ($1,$2,$3,$4,$5,$6)',
+      [a.id, a.application_status, status, user.id, remarks, interviewScheduledAt]
     );
     await notifyStatusChange(client, {
-      studentId: a.student_id, applicationId: a.id, jobId: a.job_id, jobTitle: a.title, organizationName: a.organization_name, newStatus: status, remarks,
+      studentId: a.student_id,
+      applicationId: a.id,
+      jobId: a.job_id,
+      jobTitle: a.title,
+      organizationName: a.organization_name,
+      newStatus: status,
+      remarks,
+      interviewScheduledAt,
     });
     await logActivity({ userId: user.id, action: 'APPLICATION_STATUS_CHANGED', description: `Changed application ${a.application_reference} from ${a.application_status} to ${status}.`, ip }, client);
     return a;

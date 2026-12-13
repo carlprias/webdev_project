@@ -15,5 +15,5 @@ export const applicationService = {
   list: (params) => data(api.get('/applications', { params })),
   get: (id) => data(api.get(`/applications/${id}`)),
   setResubmission: (id, allowed) => data(api.patch(`/applications/${id}/resubmission`, { allowed })),
-  updateStatus: (id, status, remarks) => data(api.patch(`/applications/${id}/status`, { status, remarks })),
+  updateStatus: (id, status, remarks, interviewScheduledAt) => data(api.patch(`/applications/${id}/status`, { status, remarks, interviewScheduledAt })),
 };

@@ -186,7 +186,7 @@ Files: PDF, DOC, DOCX, JPG or PNG, up to 5 MB each. The server checks the type, 
 | GET | `/employer/jobs/:id/applications` | employer (owner) | Applicants of one posting. Someone else's posting returns `404`. |
 | GET | `/applications/:id` | the student, the posting's employer, or an admin | Full details: documents, cover letter, history, and for employers/admins the applicant's contact details and recruitment profile. |
 | GET | `/applications/:id/history` | same | The recorded status history. |
-| PATCH | `/applications/:id/status` | the posting's employer only | `{ status: "pending" | "shortlisted" | "accepted" | "rejected", remarks? }`. |
+| PATCH | `/applications/:id/status` | the posting's employer only | `{ status: "shortlisted" | "accepted" | "rejected", remarks?, interviewScheduledAt? }`. An application starts as pending and cannot be moved back to pending. |
 
 `GET /applications` query parameters: `status`, `jobId`, `q` (reference number, posting title, organization, and for employers/admins the applicant's name or email), `sort` (`recent`, `oldest`, `updated`, `title`, and `name` for employers/admins), `studentId` (admins only), `page`, `limit`. The response also includes `counts` per status for the current search and posting filters, which drive the status tabs.
 
@@ -196,7 +196,7 @@ Files: PDF, DOC, DOCX, JPG or PNG, up to 5 MB each. The server checks the type, 
 
 **Status changes**
 - Only the employer who owns the posting can change a status. Students cannot, other employers get `404`, and administrators can monitor but not decide, so reviewing applicants stays the employer's responsibility.
-- Any change to a different status is allowed (an employer may correct a mistake or move an application back to pending). Setting the status it already has returns `400`. Remarks are optional, up to 1000 characters, and have HTML removed. Applicants to a closed posting can still be decided.
+- Employers may set an application to shortlisted, accepted or rejected, but cannot move it back to pending. Shortlisting requires a future UTC ISO 8601 `interviewScheduledAt` value (for example, `2030-01-02T15:30:00.000Z`); it is recorded in the status history and shown to the student in their application timeline. Other status changes must not include an interview schedule. Setting the status it already has returns `400`. Remarks are optional, up to 1000 characters, and have HTML removed. Applicants to a closed posting can still be decided.
 - Each change runs in one transaction that locks the application, updates its status, adds a history row (previous status, new status, who, when, remarks), creates the student's in-system notification (`notification_type = application_status`) and writes the activity log. Two simultaneous changes are applied one after the other, so the history is always an unbroken chain.
 - The student's tracking page reflects the change immediately. Email delivery and the notification panel are added in Phase 8.
 

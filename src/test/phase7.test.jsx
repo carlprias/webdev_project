@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -50,7 +50,8 @@ describe('status helpers and timeline', () => {
     expect(describeEntry(hist[1])).toEqual({ title: 'Marked Shortlisted', detail: 'Changed from Pending' });
   });
   it('renders only what happened, with dates, actors and remarks, and marks the latest step', () => {
-    render(<StatusTimeline history={hist} />);
+    const interviewScheduledAt = '2030-01-02T15:30:00.000Z';
+    render(<StatusTimeline history={[hist[0], { ...hist[1], interviewScheduledAt }]} />);
     const path = screen.getByLabelText(/Progress: Submitted, then Pending, then Shortlisted/);
     expect(path).toBeInTheDocument();
     expect(screen.queryByText(/Accepted/)).toBeNull();                 // never shown because it never happened
@@ -58,6 +59,7 @@ describe('status helpers and timeline', () => {
     expect(items).toHaveLength(2);
     expect(within(items[1]).getByText('Marked Shortlisted')).toBeInTheDocument();
     expect(within(items[1]).getByText(/Acme Office/)).toBeInTheDocument();
+    expect(items[1].querySelector(`time[datetime="${interviewScheduledAt}"]`)).toHaveTextContent(new Date(interviewScheduledAt).toLocaleString());
     expect(within(items[1]).getByText('Strong profile')).toBeInTheDocument();
     expect(items[1]).toHaveAttribute('aria-current', 'step');
     expect(within(items[0]).queryByText('Application submitted', { selector: 'blockquote' })).toBeNull(); // the automatic submission note is not shown as a remark
@@ -220,7 +222,7 @@ describe('employer: applicant review and status change', () => {
     expect(section.getAllByRole('button').map((b) => b.textContent)).toEqual(['Shortlist', 'Accept', 'Reject']);   // current is Pending
   });
 
-  it('asks for optional remarks, sends the change, and updates the page', async () => {
+  it('requires an interview schedule when shortlisting, sends the change, and updates the page', async () => {
     applicationService.get.mockResolvedValue({ application: full });
     applicationService.updateStatus.mockResolvedValue({ application: { ...full, status: 'shortlisted', history: hist } });
     renderAt('/employer/applicants/11', 'employer');
@@ -229,14 +231,19 @@ describe('employer: applicant review and status change', () => {
     const dialog = await screen.findByRole('dialog');
     expect(applicationService.updateStatus).not.toHaveBeenCalled();
     expect(within(dialog).getByText(/The student will see this change/)).toBeInTheDocument();
+    const interviewField = within(dialog).getByLabelText(/Interview date and time/);
+    expect(interviewField).toHaveAttribute('required');
+    expect(within(dialog).getByRole('button', { name: 'Confirm' })).toBeDisabled();
+    fireEvent.change(interviewField, { target: { value: '2030-01-02T15:30' } });
     await u.type(within(dialog).getByLabelText('Remarks (optional)'), 'Strong profile');
     await u.click(within(dialog).getByRole('button', { name: 'Confirm' }));
-    await waitFor(() => expect(applicationService.updateStatus).toHaveBeenCalledWith(11, 'shortlisted', 'Strong profile'));
-    expect(await screen.findByText(/tracking page now shows the change/)).toBeInTheDocument();
+    const interviewScheduledAt = new Date('2030-01-02T15:30').toISOString();
+    await waitFor(() => expect(applicationService.updateStatus).toHaveBeenCalledWith(11, 'shortlisted', 'Strong profile', interviewScheduledAt));
+    expect(await screen.findByText(/Interview scheduled for/)).toBeInTheDocument();
     expect(screen.getByText('Shortlisted', { selector: '.badge' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     const section = within(screen.getByRole('heading', { name: 'Update status' }).closest('section'));
-    expect(section.getAllByRole('button').map((b) => b.textContent)).toEqual(['Accept', 'Reject', 'Move back to pending']);
+    expect(section.getAllByRole('button').map((b) => b.textContent)).toEqual(['Accept', 'Reject']);
   });
 
   it('can be cancelled without changing anything, and shows server errors in the dialog', async () => {

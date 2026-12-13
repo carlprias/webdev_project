@@ -21,9 +21,10 @@ async function createNotification(db, { userId, title, message, type, applicatio
   );
 }
 
-async function notifyStatusChange(client, { studentId, applicationId, jobId, jobTitle, organizationName, newStatus, remarks }) {
+async function notifyStatusChange(client, { studentId, applicationId, jobId, jobTitle, organizationName, newStatus, remarks, interviewScheduledAt }) {
   const copy = STATUS_COPY[newStatus];
-  const message = `${copy.text(jobTitle, organizationName)}${remarks ? ` Employer remarks: ${remarks}` : ''}`;
+  const interviewNote = interviewScheduledAt ? ' An interview has been scheduled; see your application timeline for the date and time.' : '';
+  const message = `${copy.text(jobTitle, organizationName)}${interviewNote}${remarks ? ` Employer remarks: ${remarks}` : ''}`;
   await createNotification(client, { userId: studentId, title: copy.title, message, type: 'application_status', applicationId, jobId });
 }
 

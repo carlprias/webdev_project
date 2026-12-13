@@ -24,6 +24,7 @@ export default function StatusTimeline({ history }) {
                 <strong>{d.title}</strong>
                 <span className="muted">{d.detail}</span>
                 <time className="muted" dateTime={h.changedAt}>{new Date(h.changedAt).toLocaleString()}{h.changedBy?.name ? ` · ${h.changedBy.name}` : ''}</time>
+                {h.interviewScheduledAt && <p className="field-hint">Interview scheduled for <time dateTime={h.interviewScheduledAt}>{new Date(h.interviewScheduledAt).toLocaleString()}</time></p>}
                 {h.remarks && h.changedBy?.role !== 'student' && <blockquote className="timeline-remarks">{h.remarks}</blockquote>}
               </div>
             </li>

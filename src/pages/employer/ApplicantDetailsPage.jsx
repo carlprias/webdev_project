@@ -16,18 +16,20 @@ const ACTIONS = [
   { status: 'shortlisted', label: 'Shortlist', variant: 'primary' },
   { status: 'accepted', label: 'Accept', variant: 'primary' },
   { status: 'rejected', label: 'Reject', variant: 'danger' },
-  { status: 'pending', label: 'Move back to pending', variant: 'secondary' },
 ];
+const asLocalDateTimeInput = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 const when = (iso) => new Date(iso).toLocaleString();
 const dateOnly = (v) => (v ? new Date(`${v}T00:00:00`).toLocaleDateString(undefined, { year: 'numeric', month: 'short' }) : '');
 
 export default function ApplicantDetailsPage() {
   const { id } = useParams();
+  const [minimumInterviewTime] = useState(() => asLocalDateTimeInput(new Date(Date.now() + 60000)));
   const [app, setApp] = useState(null);
   const [error, setError] = useState('');
   const [notFound, setNotFound] = useState(false);
   const [pending, setPending] = useState(null); // status chosen in the dialog
   const [remarks, setRemarks] = useState('');
+  const [interviewDateTime, setInterviewDateTime] = useState('');
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState('');
   const [notice, setNotice] = useState('');
@@ -41,18 +43,25 @@ export default function ApplicantDetailsPage() {
   if (error) return <Alert type="error">{error}</Alert>;
   if (!app) return <PageLoader />;
 
-  const close = () => { setPending(null); setRemarks(''); setDialogError(''); setBusy(false); };
+  const close = () => { setPending(null); setRemarks(''); setInterviewDateTime(''); setDialogError(''); setBusy(false); };
   const confirm = async () => {
+    const scheduledDate = new Date(interviewDateTime);
+    if (pending === 'shortlisted' && (!interviewDateTime || !Number.isFinite(scheduledDate.getTime()) || scheduledDate.getTime() <= Date.now())) {
+      setDialogError('Choose a future interview date and time.');
+      return;
+    }
     setBusy(true);
     setDialogError('');
     try {
-      const res = await applicationService.updateStatus(app.id, pending, remarks);
+      const interviewScheduledAt = pending === 'shortlisted' ? new Date(interviewDateTime).toISOString() : undefined;
+      const res = await applicationService.updateStatus(app.id, pending, remarks, interviewScheduledAt);
       setApp(res.application);
-      setNotice(`Application marked ${statusLabel(pending).toLowerCase()}. The student's tracking page now shows the change.`);
+      const scheduleNotice = interviewScheduledAt ? ` Interview scheduled for ${new Date(interviewScheduledAt).toLocaleString()}.` : '';
+      setNotice(`Application marked ${statusLabel(pending).toLowerCase()}.${scheduleNotice} The student's tracking page now shows the change.`);
       close();
     } catch (err) {
       const p = parseApiError(err);
-      setDialogError(p.fieldErrors.remarks || p.fieldErrors.status || p.message);
+      setDialogError(p.fieldErrors.remarks || p.fieldErrors.interviewScheduledAt || p.fieldErrors.status || p.message);
       setBusy(false);
     }
   };
@@ -82,7 +91,7 @@ export default function ApplicantDetailsPage() {
         <h2 id="decide-h">Update status</h2>
         <div className="row-actions">
           {ACTIONS.filter((a) => a.status !== app.status).map((a) => (
-            <Button key={a.status} variant={a.variant === 'danger' ? 'secondary' : a.variant} className={a.variant === 'danger' ? 'btn-danger-text' : ''} onClick={() => { setNotice(''); setPending(a.status); }}>{a.label}</Button>
+            <Button key={a.status} variant={a.variant === 'danger' ? 'secondary' : a.variant} className={a.variant === 'danger' ? 'btn-danger-text' : ''} onClick={() => { setNotice(''); setDialogError(''); setInterviewDateTime(''); setPending(a.status); }}>{a.label}</Button>
           ))}
         </div>
       </section>
@@ -126,11 +135,27 @@ export default function ApplicantDetailsPage() {
         <Modal title={`${ACTIONS.find((a) => a.status === pending).label} application`} onClose={close}>
           <div className="stack">
             <p>Mark <strong>{applicant.name}</strong>'s application as <strong>{statusLabel(pending)}</strong>? The student will see this change and your remarks.</p>
+            {pending === 'shortlisted' && (
+              <div className="field">
+                <label htmlFor="interview-scheduled-at">Interview date and time (your local time)</label>
+                <input
+                  id="interview-scheduled-at"
+                  className="input"
+                  type="datetime-local"
+                  value={interviewDateTime}
+                  min={minimumInterviewTime}
+                  required
+                  aria-required="true"
+                  onChange={(event) => { setInterviewDateTime(event.target.value); setDialogError(''); }}
+                />
+                <p className="field-hint">Required. The student will see this schedule in their application timeline.</p>
+              </div>
+            )}
             <TextAreaField label="Remarks (optional)" rows={4} value={remarks} onChange={(e) => setRemarks(e.target.value)} hint={`${remarks.length}/1000 characters`} />
             {dialogError && <Alert type="error">{dialogError}</Alert>}
             <div className="dialog-actions">
               <Button variant="secondary" onClick={close} disabled={busy}>Cancel</Button>
-              <Button loading={busy} disabled={remarks.length > 1000} onClick={confirm}>Confirm</Button>
+              <Button loading={busy} disabled={remarks.length > 1000 || (pending === 'shortlisted' && !interviewDateTime)} onClick={confirm}>Confirm</Button>
             </div>
           </div>
         </Modal>
