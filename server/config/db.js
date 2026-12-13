@@ -4,7 +4,11 @@ const config = require('./env');
 // Return DATE columns as 'YYYY-MM-DD' strings so deadlines never shift with the server's time zone.
 types.setTypeParser(1082, (v) => v);
 
-const pool = new Pool({ connectionString: config.databaseUrl, max: 10 });
+const pool = new Pool({
+  connectionString: config.databaseUrl,
+  ssl: { rejectUnauthorized: false },
+  max: 10,
+});
 
 pool.on('error', (err) => {
   console.error('Unexpected PostgreSQL pool error:', err.message);

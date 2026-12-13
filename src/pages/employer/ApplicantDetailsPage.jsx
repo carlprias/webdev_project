@@ -90,7 +90,15 @@ export default function ApplicantDetailsPage() {
       <section className="card section-card" aria-labelledby="decide-h">
         <h2 id="decide-h">Update status</h2>
         <div className="row-actions">
-          {ACTIONS.filter((a) => a.status !== app.status).map((a) => (
+{!['accepted', 'rejected'].includes(app.status) &&
+  ACTIONS
+    .filter((a) => {
+      if (app.status === 'shortlisted') {
+        return a.status !== 'shortlisted';
+      }
+      return true;
+    })
+    .map((a) => (
             <Button key={a.status} variant={a.variant === 'danger' ? 'secondary' : a.variant} className={a.variant === 'danger' ? 'btn-danger-text' : ''} onClick={() => { setNotice(''); setDialogError(''); setInterviewDateTime(''); setPending(a.status); }}>{a.label}</Button>
           ))}
         </div>
