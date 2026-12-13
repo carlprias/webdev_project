@@ -5,12 +5,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pool } = require('../config/db');
 const config = require('../config/env');
+const files = require('../services/fileService');
 const { startServer, seedUser, PASSWORD, pdfBlob, pngBlob, formWith, query } = require('./helpers');
 
 const stamp = Date.now();
 const e = (n) => `p3${n}${stamp}@test.example`;
 const emails = { s1: e('s1'), s2: e('s2'), emp: e('emp'), adm: e('adm'), adm2: e('adm2'), del: e('del') };
-let srv; let ids = {}; let jar = {};
+let srv; let ids = {}; let jar = {}; let accountDeleteStoredPaths = [];
 
 before(async () => {
   srv = await startServer(4101);
@@ -29,7 +30,19 @@ after(async () => {
   await query('DELETE FROM job_postings WHERE employer_id IN (SELECT id FROM users WHERE email LIKE $1)', [`p3%${stamp}@test.example`]);
   const files = (await query(`SELECT resume_path, profile_photo FROM student_profiles sp JOIN users u ON u.id = sp.user_id WHERE u.email LIKE $1`, [`p3%${stamp}@test.example`])).rows;
   const logos = (await query(`SELECT organization_logo FROM employer_profiles ep JOIN users u ON u.id = ep.user_id WHERE u.email LIKE $1`, [`p3%${stamp}@test.example`])).rows;
-  for (const p of [...files.flatMap((r) => [r.resume_path, r.profile_photo]), ...logos.map((r) => r.organization_logo)]) {
+  const applicationFiles = (await query(
+    `SELECT a.resume_path AS file_path FROM applications a JOIN users u ON u.id = a.student_id WHERE u.email LIKE $1
+     UNION ALL SELECT d.document_path FROM application_documents d JOIN applications a ON a.id = d.application_id JOIN users u ON u.id = a.student_id WHERE u.email LIKE $1
+     UNION ALL SELECT sd.document_path FROM student_documents sd JOIN users u ON u.id = sd.student_id WHERE u.email LIKE $1
+     UNION ALL SELECT ea.organization_logo FROM employer_applications ea JOIN users u ON u.id = ea.user_id WHERE u.email LIKE $1`,
+    [`p3%${stamp}@test.example`]
+  )).rows;
+  for (const p of [
+    ...files.flatMap((r) => [r.resume_path, r.profile_photo]),
+    ...logos.map((r) => r.organization_logo),
+    ...applicationFiles.map((r) => r.file_path),
+    ...accountDeleteStoredPaths,
+  ]) {
     if (p) fs.rmSync(path.join(config.uploadDir, p), { force: true });
   }
   await query(`DELETE FROM users WHERE email LIKE $1`, [`p3%${stamp}@test.example`]);
@@ -269,14 +282,47 @@ test('admin: deletes an account and removes its uploaded files', async () => {
   const deleteJar = await srv.loginAs(emails.del);
   const uploaded = await srv.api('/students/resume', { cookies: deleteJar, form: formWith(pdfBlob(), 'delete-me.pdf') });
   assert.equal(uploaded.status, 201);
-  const filePath = (await query('SELECT resume_path FROM student_profiles WHERE user_id = $1', [ids.del])).rows[0].resume_path;
-  assert.equal(fs.existsSync(path.join(config.uploadDir, filePath)), true);
+  const uploadedPhoto = await srv.api('/students/photo', { cookies: deleteJar, form: formWith(pngBlob(), 'delete-me.png') });
+  assert.equal(uploadedPhoto.status, 201);
+  const profileFiles = (await query('SELECT resume_path, profile_photo FROM student_profiles WHERE user_id = $1', [ids.del])).rows[0];
+  const applicationFiles = await Promise.all([
+    files.copyStored(profileFiles.resume_path, 'application'),
+    files.copyStored(profileFiles.resume_path, 'application'),
+    files.copyStored(profileFiles.resume_path, 'library'),
+  ]);
+  accountDeleteStoredPaths.push(profileFiles.resume_path, profileFiles.profile_photo, ...applicationFiles);
+  const posting = (await query(
+    `INSERT INTO job_postings (employer_id,title,opportunity_type,description,employment_type,work_location,deadline)
+     VALUES ($1,'Delete test','job','Description','full_time','CDO',CURRENT_DATE + 5) RETURNING id`,
+    [ids.emp]
+  )).rows[0];
+  const application = (await query(
+    `INSERT INTO applications (student_id,job_posting_id,application_reference,resume_path)
+     VALUES ($1,$2,$3,$4) RETURNING id`,
+    [ids.del, posting.id, `DEL${stamp}`, applicationFiles[0]]
+  )).rows[0];
+  await query(
+    `INSERT INTO application_documents (application_id,document_name,document_path,document_type)
+     VALUES ($1,'attachment.pdf',$2,'Supporting document')`,
+    [application.id, applicationFiles[1]]
+  );
+  await query(
+    `INSERT INTO student_documents (student_id,label,original_name,document_path,size_bytes)
+     VALUES ($1,'Supporting file','support.pdf',$2,1)`,
+    [ids.del, applicationFiles[2]]
+  );
+  const storedPaths = [profileFiles.resume_path, profileFiles.profile_photo, ...applicationFiles];
+  assert.ok(storedPaths.every((filePath) => fs.existsSync(path.join(config.uploadDir, filePath))));
 
   const deleted = await srv.api(`/admin/users/${ids.del}`, { method: 'DELETE', cookies: jar.adm });
   assert.equal(deleted.status, 200);
   assert.equal(deleted.json.message, 'Account deleted.');
   assert.equal((await query('SELECT id FROM users WHERE id = $1', [ids.del])).rowCount, 0);
-  assert.equal(fs.existsSync(path.join(config.uploadDir, filePath)), false);
+  assert.equal((await query('SELECT id FROM student_profiles WHERE user_id = $1', [ids.del])).rowCount, 0);
+  assert.equal((await query('SELECT id FROM applications WHERE id = $1', [application.id])).rowCount, 0);
+  assert.equal((await query('SELECT id FROM application_documents WHERE application_id = $1', [application.id])).rowCount, 0);
+  assert.equal((await query('SELECT id FROM student_documents WHERE student_id = $1', [ids.del])).rowCount, 0);
+  assert.ok(storedPaths.every((filePath) => !fs.existsSync(path.join(config.uploadDir, filePath))));
   assert.equal((await query(`SELECT 1 FROM activity_logs WHERE user_id = $1 AND action = 'ACCOUNT_DELETED'`, [ids.adm])).rowCount, 1);
 });
 
