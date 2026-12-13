@@ -21,6 +21,9 @@
   --royal-dark: #234f90;
   --info-soft: #edf5ff;
   --ring: rgba(47, 103, 178, .2);
+  --role-student: #2563EB;
+  --role-employer: #D97706;
+  --role-admin: #7C3AED;
 
   --teal: #0e9f8e;
   --teal-soft: #e6f6f3;
@@ -222,6 +225,9 @@ label.btn { cursor: pointer; }
 /* ---- 4. Feedback ------------------------------------------------------ */
 .badge, .chip { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: .8rem; font-weight: 600; line-height: 1.5; }
 .badge-role { background: var(--info-soft); color: var(--royal-dark); }
+.badge-role-student { color: var(--role-student); }
+.badge-role-employer { color: var(--role-employer); }
+.badge-role-admin { color: var(--role-admin); }
 .badge-status-active, .badge-posting-open, .badge-app-accepted, .employer-app-status.approved { background: var(--success-soft); color: var(--success); }
 .badge-app-pending, .employer-app-status.pending { background: var(--pending-soft); color: var(--pending); }
 .badge-status-deactivated, .badge-posting-closed, .badge-posting-draft { background: #eceff3; color: #4a586e; }

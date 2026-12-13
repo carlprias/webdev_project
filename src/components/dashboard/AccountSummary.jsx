@@ -10,7 +10,7 @@ export default function AccountSummary({ user }) {
       <dl className="detail-grid">
         <div><dt>Name</dt><dd>{fullName}</dd></div>
         <div><dt>Email</dt><dd>{user.email}</dd></div>
-        <div><dt>Role</dt><dd><span className="badge badge-role">{ROLE_LABELS[user.role]}</span></dd></div>
+        <div><dt>Role</dt><dd><span className={`badge badge-role badge-role-${user.role}`}>{ROLE_LABELS[user.role]}</span></dd></div>
         <div><dt>Contact number</dt><dd>{user.contactNumber}</dd></div>
         <div><dt>Address</dt><dd>{user.address}, {user.city}</dd></div>
         <div><dt>Sex</dt><dd>{SEX[user.sex]}</dd></div>

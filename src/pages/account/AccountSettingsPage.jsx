@@ -67,7 +67,7 @@ export default function AccountSettingsPage() {
         <h2>Sign-in details</h2>
         <dl className="detail-grid">
           <div><dt>Email address</dt><dd>{user.email}</dd></div>
-          <div><dt>Account type</dt><dd><span className="badge badge-role">{ROLE_LABELS[user.role]}</span></dd></div>
+          <div><dt>Account type</dt><dd><span className={`badge badge-role badge-role-${user.role}`}>{ROLE_LABELS[user.role]}</span></dd></div>
         </dl>
         <p className="field-hint" style={{ marginTop: 12 }}>Your email and account type are managed by the campus administrators.</p>
       </section>

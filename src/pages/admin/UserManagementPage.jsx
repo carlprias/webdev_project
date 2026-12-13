@@ -95,7 +95,7 @@ export default function UserManagementPage({ title, description, fixedRole = '' 
                   <tr key={u.id}>
                     <td><strong>{u.firstName} {u.lastName}</strong>{u.organizationName && <span className="cell-sub">{u.organizationName}</span>}</td>
                     <td>{u.email}</td>
-                    <td>{(u.roles || [u.role]).map((r) => <span key={r} className="badge badge-role" style={{ marginRight: 4 }}>{ROLE_LABELS[r]}</span>)}</td>
+                    <td>{(u.roles || [u.role]).map((r) => <span key={r} className={`badge badge-role badge-role-${r}`} style={{ marginRight: 4 }}>{ROLE_LABELS[r]}</span>)}</td>
                     <td><StatusBadge status={u.accountStatus} /></td>
                     <td>{new Date(u.createdAt).toLocaleDateString()}</td>
                     <td><Button variant="secondary" small onClick={() => setSelected(u.id)}>Manage</Button></td>

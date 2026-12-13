@@ -106,6 +106,31 @@ describe('employer organization profile', () => {
 });
 
 describe('account settings', () => {
+  it('uses cascading location dropdowns and saves the selected address parts', async () => {
+    const user = { ...mkUser('employer'), address: 'Test Barangay, Test Province', city: 'Test City' };
+    authService.me.mockResolvedValue({ user });
+    accountService.updateProfile.mockResolvedValue({ message: 'Personal information saved.', user });
+    render(<MemoryRouter initialEntries={['/employer/settings']}><AuthProvider><AppRoutes /></AuthProvider></MemoryRouter>);
+    const u = userEvent.setup();
+
+    await screen.findByRole('heading', { name: 'Account settings' });
+    await waitFor(() => {
+      expect(screen.getByLabelText('Province')).toHaveValue('P1');
+      expect(screen.getByLabelText('City/Municipality')).toHaveValue('C1');
+      expect(screen.getByLabelText('Barangay')).toHaveValue('B1');
+    });
+    expect(screen.queryByLabelText('Complete address')).toBeNull();
+    expect(screen.queryByLabelText('City', { selector: 'input' })).toBeNull();
+
+    await u.click(screen.getByRole('button', { name: 'Save changes' }));
+    await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(accountService.updateProfile).toHaveBeenCalledWith(expect.objectContaining({
+      province: 'Test Province',
+      city: 'Test City',
+      barangay: 'Test Barangay',
+    })));
+  });
+
   it('validates the change-password form and submits it', async () => {
     accountService.changePassword.mockResolvedValue({ message: 'Password changed. Other devices were signed out.' });
     renderAt('/employer/settings', 'employer');

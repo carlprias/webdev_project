@@ -119,6 +119,7 @@ describe('admin account information', () => {
     render(<MemoryRouter><UserDetailModal userId={user.id} currentUserId={99} onClose={vi.fn()} onChanged={vi.fn()} /></MemoryRouter>);
 
     await screen.findByRole('heading', { name: 'Edit information' });
+    expect(screen.getByText('Student', { selector: '.badge-role' })).toHaveClass('badge-role-student');
     await waitFor(() => {
       expect(screen.getByLabelText('Province')).toHaveValue('P1');
       expect(screen.getByLabelText('City/Municipality')).toHaveValue('C1');

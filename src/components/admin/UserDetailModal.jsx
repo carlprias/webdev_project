@@ -94,7 +94,7 @@ export default function UserDetailModal({ userId, currentUserId, onClose, onChan
                 <dt>Roles</dt>
                 <dd>
                   {(user.roles || [user.role]).map((role) => (
-                    <span key={role} className="badge badge-role" style={{ marginRight: 4 }}>
+                    <span key={role} className={`badge badge-role badge-role-${role}`} style={{ marginRight: 4 }}>
                       {ROLE_LABELS[role]}
                     </span>
                   ))}
