@@ -22,6 +22,8 @@ const detailShape = (r) => ({
   middleName: r.middle_name, address: r.address, city: r.city, contactNumber: r.contact_number,
   sex: r.sex, age: r.age,
   dateOfBirth: r.date_of_birth ? new Date(r.date_of_birth).toISOString().slice(0, 10) : null,
+  hasPhoto: !!r.profile_photo,
+  hasLogo: !!r.organization_logo,
 });
 
 async function listUsers(q) {
@@ -56,7 +58,13 @@ async function listUsers(q) {
 
 async function getUser(id) {
   const { rows } = await query(
-    `SELECT u.*, ep.organization_name, ea.status AS employer_application_status FROM users u LEFT JOIN employer_profiles ep ON ep.user_id = u.id LEFT JOIN employer_applications ea ON ea.user_id=u.id WHERE u.id = $1`, [id]
+    `SELECT u.*, ep.organization_name, sp.profile_photo, ep.organization_logo,
+       ea.status AS employer_application_status
+       FROM users u
+       LEFT JOIN employer_profiles ep ON ep.user_id = u.id
+       LEFT JOIN student_profiles sp ON sp.user_id = u.id
+       LEFT JOIN employer_applications ea ON ea.user_id = u.id
+       WHERE u.id = $1`, [id]
   );
   if (!rows[0]) throw new HttpError(404, 'User not found.', 'NOT_FOUND');
   return detailShape(rows[0]);

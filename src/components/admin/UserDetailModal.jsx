@@ -8,8 +8,10 @@ import StatusBadge from '../common/StatusBadge';
 import { PageLoader } from '../common/Spinner';
 import AdminUserInfoForm from './AdminUserInfoForm';
 import { adminService } from '../../services/adminService';
+import { fileUrls } from '../../services/profileService';
 import { parseApiError } from '../../utils/errors';
 import { ROLE_LABELS } from '../../utils/roles';
+import Avatar from '../common/Avatar';
 
 export default function UserDetailModal({ userId, currentUserId, onClose, onChanged, onDeleted }) {
   const [user, setUser] = useState(null);
@@ -84,6 +86,23 @@ export default function UserDetailModal({ userId, currentUserId, onClose, onChan
 
         {user && (
           <div className="stack">
+            {(user.hasPhoto || user.hasLogo) && (
+              <div className="user-media-preview" aria-label="Profile images">
+                {user.hasPhoto && (
+                  <figure>
+                    <Avatar src={fileUrls.photo(user.id)} name={`${user.firstName} ${user.lastName}`} size={72} />
+                    <figcaption>Profile picture</figcaption>
+                  </figure>
+                )}
+                {user.hasLogo && (
+                  <figure>
+                    <Avatar src={fileUrls.logo(user.id)} name={user.organizationName || 'Organization'} size={72} square />
+                    <figcaption>Organization logo</figcaption>
+                  </figure>
+                )}
+              </div>
+            )}
+
             <dl className="detail-grid">
               <div>
                 <dt>Email</dt>

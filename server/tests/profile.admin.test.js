@@ -101,6 +101,8 @@ test('uploads: valid resume/photo accepted; wrong type, fake content and oversiz
   const photo = await srv.api('/students/photo', { cookies: jar.s1, form: formWith(pngBlob(), 'me.png') });
   assert.equal(photo.status, 201);
   assert.equal(photo.json.profile.hasPhoto, true);
+  const adminUser = await srv.api(`/admin/users/${ids.s1}`, { method: 'GET', cookies: jar.adm });
+  assert.equal(adminUser.json.user.hasPhoto, true);
 
   // replacing a resume removes the old file from disk
   const before = (await query('SELECT resume_path FROM student_profiles WHERE user_id=$1', [ids.s1])).rows[0].resume_path;
@@ -143,6 +145,8 @@ test('employer organization profile and logo', async () => {
   assert.equal(put.json.profile.organizationDescription, 'We hire alert(1)students');
   const logo = await srv.api('/employer/logo', { cookies: jar.emp, form: formWith(pngBlob(), 'logo.png') });
   assert.equal(logo.status, 201);
+  const adminUser = await srv.api(`/admin/users/${ids.emp}`, { method: 'GET', cookies: jar.adm });
+  assert.equal(adminUser.json.user.hasLogo, true);
   const view = await srv.api(`/files/logo/${ids.emp}`, { method: 'GET', cookies: jar.s2 });
   assert.equal(view.status, 200, 'signed-in students can see a logo');
   assert.equal(view.headers.get('content-type'), 'image/png');

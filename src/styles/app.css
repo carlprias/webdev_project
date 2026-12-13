@@ -277,6 +277,9 @@ label.btn { cursor: pointer; }
 .detail-block { padding: var(--space-5); margin-bottom: var(--space-4); }
 .detail-block h2 { font-size: 1.1rem; }
 .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4) var(--space-5); margin: 0; }
+.user-media-preview { display: flex; flex-wrap: wrap; gap: var(--space-5); }
+.user-media-preview figure { display: grid; justify-items: center; gap: var(--space-2); margin: 0; }
+.user-media-preview figcaption { color: var(--muted); font-size: .82rem; }
 .detail-grid dt, .facts dt, .review-list dt { font-size: .82rem; color: var(--muted); margin-bottom: 2px; }
 .detail-grid dd, .facts dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 .facts { margin: 0; display: grid; gap: var(--space-3); }

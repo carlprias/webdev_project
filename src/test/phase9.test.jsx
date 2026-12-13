@@ -110,6 +110,7 @@ describe('admin account information', () => {
     const user = {
       id: 12, firstName: 'Ada', middleName: 'M', lastName: 'Min', email: 'ada@example.com',
       role: 'student', roles: ['student'], accountStatus: 'active', employerStatus: null,
+      hasPhoto: true, hasLogo: true, organizationName: 'Ada Studio',
       dateOfBirth: '2000-01-02', address: 'Test Barangay, Test Province', city: 'Test City',
       contactNumber: '09171234567', sex: 'female', age: 26,
     };
@@ -120,6 +121,8 @@ describe('admin account information', () => {
 
     await screen.findByRole('heading', { name: 'Edit information' });
     expect(screen.getByText('Student', { selector: '.badge-role' })).toHaveClass('badge-role-student');
+    expect(screen.getByRole('img', { name: 'Ada Min' })).toHaveAttribute('src', '/api/files/photo/12');
+    expect(screen.getByRole('img', { name: 'Ada Studio' })).toHaveAttribute('src', '/api/files/logo/12');
     await waitFor(() => {
       expect(screen.getByLabelText('Province')).toHaveValue('P1');
       expect(screen.getByLabelText('City/Municipality')).toHaveValue('C1');
