@@ -106,7 +106,7 @@ test('student: details with documents and a timeline built from the recorded his
   assert.equal(withDocs.resubmissionAllowed, false);
   assert.equal((await get(`/students/applications/${app.a1}`, 's2')).status, 404, 'another student cannot open it');
   assert.equal((await get('/students/applications/abc', 's1')).status, 404);
-  assert.equal((await get(`/students/applications/${app.a1}`, 'a')).status, 403, 'student endpoint is student-only');
+  assert.equal((await get(`/students/applications/${app.a1}`, 'a')).status, 404, 'employers only see their own outgoing applications here');
 });
 
 test('employer: sees only applicants to their own postings, with search, filters, counts and sorting', async () => {

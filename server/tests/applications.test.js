@@ -11,7 +11,7 @@ const stamp = Date.now();
 const email = (n) => `p6${n}${stamp}@test.example`;
 const APP_DIR = path.join(config.uploadDir, 'applications');
 const appFileCount = () => fs.readdirSync(APP_DIR).length;
-let srv; const ids = {}; const job = {}; const jar = {};
+let srv; const ids = {}; const job = {}; const jar = {}; const permanentlyDeletedFiles = [];
 
 async function addJob(employerId, key, o = {}) {
   const d = { status: 'open', openOffset: 0, deadlineOffset: 10, docs: [], ...o };
@@ -73,6 +73,7 @@ after(async () => {
      UNION ALL SELECT d.document_path FROM application_documents d JOIN applications a ON a.id = d.application_id JOIN users u ON u.id = a.student_id WHERE u.email LIKE $1
      UNION ALL SELECT resume_path FROM student_profiles sp JOIN users u ON u.id = sp.user_id WHERE u.email LIKE $1`, [`p6%${stamp}@test.example`])).rows;
   for (const r of paths) if (r.p) fs.rmSync(path.join(config.uploadDir, r.p), { force: true });
+  for (const storedPath of permanentlyDeletedFiles) fs.rmSync(path.join(config.uploadDir, storedPath), { force: true });
   await query('DELETE FROM job_postings WHERE employer_id IN ($1,$2,$3)', [ids.emp, ids.emp2, ids.gone]);
   await query('DELETE FROM users WHERE email LIKE $1', [`p6%${stamp}@test.example`]);
   await pool.end();
@@ -104,6 +105,46 @@ test('admin approval makes a student employer-only and employer can apply elsewh
   const application = await apply('approved', job.plain, { resumeSource: 'upload' });
   assert.equal(application.status, 201, JSON.stringify(application.json));
   assert.equal(String((await query('SELECT student_id FROM applications WHERE id=$1', [application.json.application.id])).rows[0].student_id), String(ids.approved));
+
+  const myApplications = await srv.api('/students/applications', { method: 'GET', cookies: jar.approved });
+  assert.equal(myApplications.status, 200);
+  assert.ok(myApplications.json.applications.some((item) => String(item.id) === String(application.json.application.id)));
+  assert.equal(myApplications.json.applications.find((item) => String(item.id) === String(application.json.application.id)).applicant, undefined);
+  assert.equal((await srv.api(`/students/applications/${application.json.application.id}`, { method: 'GET', cookies: jar.approved })).status, 200);
+  assert.equal((await srv.api(`/applications/${application.json.application.id}/resume`, { method: 'GET', cookies: jar.approved })).status, 200);
+  const selfieId = application.json.application.documents[0].id;
+  assert.equal((await srv.api(`/applications/${application.json.application.id}/documents/${selfieId}`, { method: 'GET', cookies: jar.approved })).status, 200);
+  assert.equal((await srv.api('/students/documents', { method: 'GET', cookies: jar.approved })).status, 200);
+  assert.equal((await srv.api(`/students/saved/${job.plain}`, { method: 'PUT', cookies: jar.approved })).status, 200);
+  assert.ok((await srv.api('/students/saved', { method: 'GET', cookies: jar.approved })).json.jobs.some((item) => String(item.id) === String(job.plain)));
+  const browsedJobs = await srv.api('/jobs?status=all', { method: 'GET', cookies: jar.approved });
+  assert.equal(browsedJobs.json.jobs.find((item) => String(item.id) === String(job.plain)).saved, true);
+});
+
+test('admin can permanently delete a posting and its applications and uploaded files', async () => {
+  job.adminDelete = await addJob(ids.emp, 'Permanent delete');
+  await srv.api(`/students/saved/${job.adminDelete}`, { method: 'PUT', cookies: jar.approved });
+  const submitted = await apply('approved', job.adminDelete, {
+    resumeSource: 'upload',
+    docs: [{ label: 'Portfolio', name: 'portfolio.pdf' }],
+  });
+  assert.equal(submitted.status, 201, JSON.stringify(submitted.json));
+  const applicationId = submitted.json.application.id;
+  const storedPaths = [
+    (await query('SELECT resume_path FROM applications WHERE id = $1', [applicationId])).rows[0].resume_path,
+    ...(await query('SELECT document_path FROM application_documents WHERE application_id = $1', [applicationId])).rows.map((row) => row.document_path),
+  ];
+  permanentlyDeletedFiles.push(...storedPaths);
+  assert.ok(storedPaths.every((storedPath) => fs.existsSync(path.join(config.uploadDir, storedPath))));
+
+  const deleted = await srv.api(`/admin/jobs/${job.adminDelete}`, { method: 'DELETE', cookies: jar.adm });
+  assert.equal(deleted.status, 200, JSON.stringify(deleted.json));
+  assert.equal(deleted.json.message, 'Posting permanently deleted.');
+  assert.equal((await query('SELECT id FROM job_postings WHERE id = $1', [job.adminDelete])).rowCount, 0);
+  assert.equal((await query('SELECT id FROM applications WHERE id = $1', [applicationId])).rowCount, 0);
+  assert.equal((await query('SELECT id FROM application_documents WHERE application_id = $1', [applicationId])).rowCount, 0);
+  assert.equal((await query('SELECT 1 FROM saved_jobs WHERE student_id = $1 AND job_posting_id = $2', [ids.approved, job.adminDelete])).rowCount, 0);
+  assert.ok(storedPaths.every((storedPath) => !fs.existsSync(path.join(config.uploadDir, storedPath))));
 });
 
 test('submitting with the profile resume: reference, pending status, stored documents, history and audit', async () => {

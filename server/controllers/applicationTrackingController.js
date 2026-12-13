@@ -5,6 +5,8 @@ const { query } = require('../config/db');
 
 exports.list = asyncHandler(async (req, res) => res.json(await tracking.listApplications(req.user, req.query)));
 exports.get = asyncHandler(async (req, res) => res.json({ application: await tracking.getApplication(req.user, req.params.id) }));
+exports.listMine = asyncHandler(async (req, res) => res.json(await tracking.listApplications(req.user, req.query, { asApplicant: true })));
+exports.getMine = asyncHandler(async (req, res) => res.json({ application: await tracking.getApplication(req.user, req.params.id, { asApplicant: true }) }));
 exports.history = asyncHandler(async (req, res) => res.json({ history: await tracking.getHistory(req.user, req.params.id) }));
 exports.updateStatus = asyncHandler(async (req, res) => {
   const application = await tracking.updateStatus(req.user, req.params.id, req.body?.status, req.body?.remarks, req.ip);

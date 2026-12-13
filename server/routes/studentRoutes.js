@@ -10,10 +10,10 @@ router.put('/profile', authorize('student', 'employer'), c.updateProfile);
 router.post('/resume', authorize('student', 'employer'), uploadSingle('resume'), c.uploadResume);
 router.delete('/resume', authorize('student', 'employer'), c.deleteResume);
 router.post('/photo', authorize('student', 'employer'), uploadSingle('photo'), c.uploadPhoto);
-router.use(authorize('student'));
-router.get('/dashboard', c.dashboard);
-router.get('/applications', t.list);
-router.get('/applications/:id', t.get);
+router.get('/dashboard', authorize('student'), c.dashboard);
+router.use(authorize('student', 'employer'));
+router.get('/applications', t.listMine);
+router.get('/applications/:id', t.getMine);
 
 router.get('/saved', c.listSaved);
 router.put('/saved/:jobId', c.saveJob);

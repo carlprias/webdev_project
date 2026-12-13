@@ -25,7 +25,7 @@ const JOB_IS_OPEN = `(j.posting_status = 'open' AND j.deadline >= CURRENT_DATE)`
 /** Employers and admins see applicant contact details; students never need them (they are the applicant). */
 const canSeeApplicant = (user) => user.role === 'employer' || user.role === 'admin';
 
-function shape(r, user) {
+function shape(r, user, { asApplicant = false } = {}) {
   const item = {
     id: r.id,
     reference: r.application_reference,
@@ -36,10 +36,10 @@ function shape(r, user) {
     job: { id: r.job_id, title: r.title, opportunityType: r.opportunity_type, isOpen: r.job_is_open },
     organization: { id: r.employer_id, name: r.organization_name, hasLogo: !!r.organization_logo },
   };
-  if (canSeeApplicant(user)) {
+  if (canSeeApplicant(user) && !asApplicant) {
     item.applicant = { id: r.student_id, name: `${r.first_name} ${r.last_name}`, email: r.email, contactNumber: r.contact_number };
   }
-  if (user.role !== 'employer') item.resubmissionAllowed = r.resubmission_allowed;
+  if (user.role !== 'employer' || asApplicant) item.resubmissionAllowed = r.resubmission_allowed;
   return item;
 }
 
@@ -49,13 +49,14 @@ const COLUMNS = `a.id, a.student_id, a.application_reference, a.application_stat
   j.id AS job_id, j.title, j.opportunity_type, j.employer_id, ${JOB_IS_OPEN} AS job_is_open,
   ep.organization_name, ep.organization_logo, su.first_name, su.last_name, su.email, su.contact_number`;
 
-/** Builds the WHERE clause for the caller's role. A student sees only their own applications, an employer only those to their postings. */
-function buildScope(user, q, { withStatus = true } = {}) {
+/** Builds role-scoped application views; employers can view either their applicants or their own submissions. */
+function buildScope(user, q, { withStatus = true, asApplicant = false } = {}) {
   const where = [];
   const params = [];
   const add = (v) => { params.push(v); return `$${params.length}`; };
 
-  if (user.role === 'student') where.push(`a.student_id = ${add(user.id)}`);
+  if (asApplicant && !['student', 'employer'].includes(user.role)) throw new HttpError(403, 'You do not have permission to do that.', 'FORBIDDEN');
+  if (asApplicant || user.role === 'student') where.push(`a.student_id = ${add(user.id)}`);
   else if (user.role === 'employer') where.push(`j.employer_id = ${add(user.id)}`);
   else if (user.role !== 'admin') throw new HttpError(403, 'You do not have permission to do that.', 'FORBIDDEN');
 
@@ -73,48 +74,48 @@ function buildScope(user, q, { withStatus = true } = {}) {
   }
   if (q.q && String(q.q).trim()) {
     const p = add(likePattern(String(q.q).trim().slice(0, 100)));
-    const own = user.role === 'student';
+    const own = asApplicant || user.role === 'student';
     where.push(`(a.application_reference ILIKE ${p} OR j.title ILIKE ${p} OR ep.organization_name ILIKE ${p}
       ${own ? '' : `OR su.first_name ILIKE ${p} OR su.last_name ILIKE ${p} OR (su.first_name || ' ' || su.last_name) ILIKE ${p} OR su.email::text ILIKE ${p}`})`);
   }
   return { where: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
 }
 
-async function listApplications(user, q = {}) {
+async function listApplications(user, q = {}, { asApplicant = false } = {}) {
   const pg = parsePagination(q, { defaultLimit: 10, maxLimit: 50 });
   const sort = q.sort === undefined || q.sort === '' ? 'recent' : q.sort;
   if (!SORTS[sort]) throw new HttpError(400, 'Invalid sort option.', 'VALIDATION_ERROR');
-  if (sort === 'name' && user.role === 'student') throw new HttpError(400, 'Invalid sort option.', 'VALIDATION_ERROR');
+  if (sort === 'name' && (user.role === 'student' || asApplicant)) throw new HttpError(400, 'Invalid sort option.', 'VALIDATION_ERROR');
 
-  const { where, params } = buildScope(user, q);
+  const { where, params } = buildScope(user, q, { asApplicant });
   const total = Number((await query(`SELECT COUNT(*) ${FROM} ${where}`, params)).rows[0].count);
   const { rows } = await query(`SELECT ${COLUMNS} ${FROM} ${where} ORDER BY ${SORTS[sort]} LIMIT ${pg.limit} OFFSET ${pg.offset}`, params);
 
   // Counts per status for the same search/posting filters, so the status tabs can show how many are in each.
-  const scope = buildScope(user, q, { withStatus: false });
+  const scope = buildScope(user, q, { withStatus: false, asApplicant });
   const counted = await query(`SELECT a.application_status AS s, COUNT(*)::int AS n ${FROM} ${scope.where} GROUP BY 1`, scope.params);
   const counts = { all: 0, pending: 0, shortlisted: 0, accepted: 0, rejected: 0 };
   counted.rows.forEach((r) => { counts[r.s] = r.n; counts.all += r.n; });
 
-  return { applications: rows.map((r) => shape(r, user)), counts, pagination: pageMeta(pg, total) };
+  return { applications: rows.map((r) => shape(r, user, { asApplicant })), counts, pagination: pageMeta(pg, total) };
 }
 
 /** Loads one application the caller may see. Anyone else is told it does not exist. */
-async function loadAccessible(user, id) {
+async function loadAccessible(user, id, { asApplicant = false } = {}) {
   if (!/^\d{1,18}$/.test(String(id))) throw new HttpError(404, 'Application not found.', 'NOT_FOUND');
   const { rows } = await query(`SELECT ${COLUMNS} ${FROM} WHERE a.id = $1`, [id]);
   const r = rows[0];
   const ok = r && (user.role === 'admin'
-    || (user.role === 'student' && String(r.student_id) === String(user.id))
+    || ((user.role === 'student' || asApplicant) && String(r.student_id) === String(user.id))
     || (user.role === 'employer' && String(r.employer_id) === String(user.id)));
   if (!ok) throw new HttpError(404, 'Application not found.', 'NOT_FOUND');
   return r;
 }
 
-async function getHistory(user, id, row) {
-  const r = row || (await loadAccessible(user, id));
+async function getHistory(user, id, row, { asApplicant = false } = {}) {
+  const r = row || (await loadAccessible(user, id, { asApplicant }));
   const { rows } = await query(
-    `SELECT h.id, h.previous_status, h.new_status, h.remarks, h.changed_at, hu.role AS actor_role, hu.first_name, hu.last_name, hep.organization_name
+    `SELECT h.id, h.previous_status, h.new_status, h.remarks, h.changed_at, h.changed_by, hu.role AS actor_role, hu.first_name, hu.last_name, hep.organization_name
        FROM application_status_history h
        LEFT JOIN users hu ON hu.id = h.changed_by
        LEFT JOIN employer_profiles hep ON hep.user_id = hu.id
@@ -122,30 +123,31 @@ async function getHistory(user, id, row) {
     [r.id]
   );
   return rows.map((h) => {
-    // Students see who acted by role (themselves, the organization, or an administrator), never a person's name.
+    // Applicants see their own actions and the organization or administrator behind status changes, not personal names.
     let name = null;
-    if (canSeeApplicant(user)) name = h.first_name ? `${h.first_name} ${h.last_name}` : null;
+    if (asApplicant && String(h.changed_by) === String(user.id)) name = 'You';
+    else if (canSeeApplicant(user) && !asApplicant) name = h.first_name ? `${h.first_name} ${h.last_name}` : null;
     else name = h.actor_role === 'student' ? 'You' : h.actor_role === 'employer' ? h.organization_name : 'Administrator';
     return { id: h.id, previousStatus: h.previous_status, newStatus: h.new_status, remarks: h.remarks, changedAt: h.changed_at, changedBy: { role: h.actor_role, name } };
   });
 }
 
-async function getApplication(user, id) {
-  const r = await loadAccessible(user, id);
+async function getApplication(user, id, { asApplicant = false } = {}) {
+  const r = await loadAccessible(user, id, { asApplicant });
   const [docs, history, resume] = await Promise.all([
     query('SELECT id, document_name, document_type FROM application_documents WHERE application_id = $1 ORDER BY id', [r.id]),
-    getHistory(user, id, r),
+    getHistory(user, id, r, { asApplicant }),
     query('SELECT resume_path FROM applications WHERE id = $1', [r.id]),
   ]);
   const detail = {
-    ...shape(r, user),
+    ...shape(r, user, { asApplicant }),
     coverLetter: r.cover_letter,
     additionalInformation: r.additional_information,
     hasResume: !!resume.rows[0].resume_path,
     documents: docs.rows.map((d) => ({ id: d.id, name: d.document_name, type: d.document_type })),
     history,
   };
-  if (canSeeApplicant(user)) {
+  if (canSeeApplicant(user) && !asApplicant) {
     // Only recruitment-relevant profile details are shared with employers: no age, sex or home address.
     const p = (await query('SELECT educational_background, skills, work_experience, certifications FROM student_profiles WHERE user_id = $1', [r.student_id])).rows[0];
     detail.applicantProfile = p

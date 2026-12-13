@@ -108,7 +108,7 @@ async function listJobs(q = {}, user = null) {
     params
   );
   let jobs = rows.map(cardShape);
-  if (user && user.role === 'student') jobs = await require('./savedJobService').markSaved(user.id, jobs);
+  if (user && ['student', 'employer'].includes(user.role)) jobs = await require('./savedJobService').markSaved(user.id, jobs);
   return { jobs, pagination: pageMeta(pg, total) };
 }
 
@@ -145,7 +145,7 @@ async function getJob(id, user) {
       'SELECT id, application_reference, application_status, applied_at, resubmission_allowed FROM applications WHERE student_id = $1 AND job_posting_id = $2',
       [user.id, r.id]
     )).rows[0];
-    if (user.role === 'student') job.saved = await require('./savedJobService').isSaved(user.id, r.id);
+    job.saved = await require('./savedJobService').isSaved(user.id, r.id);
     if (app) job.application = { id: app.id, reference: app.application_reference, status: app.application_status, appliedAt: app.applied_at, resubmissionAllowed: app.resubmission_allowed };
   }
   return job;

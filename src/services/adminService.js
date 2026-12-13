@@ -18,6 +18,7 @@ export const adminService = {
   getJob: (id) => data(api.get(`/admin/jobs/${id}`)),
   removeJob: (id, reason) => data(api.post(`/admin/jobs/${id}/remove`, { reason })),
   restoreJob: (id) => data(api.post(`/admin/jobs/${id}/restore`)),
+  deleteJob: (id) => data(api.delete(`/admin/jobs/${id}`)),
   listApplications: (params) => data(api.get('/admin/applications', { params })),
   statusChanges: (params) => data(api.get('/admin/status-changes', { params })),
   activityLogs: (params) => data(api.get('/admin/activity-logs', { params })),

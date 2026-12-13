@@ -5,6 +5,7 @@ const { cleanText } = require('../validators/common');
 const { DISPLAY_STATUS } = require('./postingService');
 const { createNotification } = require('./notificationService');
 const { logActivity } = require('./activityService');
+const files = require('./fileService');
 
 const SORTS = {
   recent: 'j.created_at DESC, j.id DESC',
@@ -138,4 +139,24 @@ async function restorePosting(actor, id, ip) {
   return getPosting(id);
 }
 
-module.exports = { listPostings, getPosting, removePosting, restorePosting };
+async function deletePosting(actor, id, ip) {
+  if (!/^\d{1,18}$/.test(String(id))) throw new HttpError(404, 'Posting not found.', 'NOT_FOUND');
+  const deleted = await withTransaction(async (client) => {
+    const posting = (await client.query('SELECT id, title FROM job_postings WHERE id = $1 FOR UPDATE', [id])).rows[0];
+    if (!posting) throw new HttpError(404, 'Posting not found.', 'NOT_FOUND');
+    const { rows } = await client.query(
+      `SELECT stored_path FROM (
+         SELECT resume_path AS stored_path FROM applications WHERE job_posting_id = $1
+         UNION ALL SELECT d.document_path FROM application_documents d JOIN applications a ON a.id = d.application_id WHERE a.job_posting_id = $1
+       ) application_files`,
+      [id]
+    );
+    await client.query('DELETE FROM job_postings WHERE id = $1', [id]);
+    await logActivity({ userId: actor.id, action: 'POSTING_DELETED', description: `Permanently deleted posting #${posting.id} "${posting.title}".`, ip }, client);
+    return { posting, filePaths: rows.map((row) => row.stored_path) };
+  });
+  await Promise.all(deleted.filePaths.map((filePath) => files.deleteStored(filePath)));
+  return { id: deleted.posting.id, title: deleted.posting.title };
+}
+
+module.exports = { listPostings, getPosting, removePosting, restorePosting, deletePosting };

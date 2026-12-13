@@ -20,6 +20,7 @@ router.get('/jobs', a.listJobs);
 router.get('/jobs/:id', a.getJob);
 router.post('/jobs/:id/remove', a.removeJob);
 router.post('/jobs/:id/restore', a.restoreJob);
+router.delete('/jobs/:id', a.deleteJob);
 router.get('/applications', a.listApplications);
 router.get('/status-changes', a.statusChanges);
 router.get('/activity-logs', a.activityLogs);

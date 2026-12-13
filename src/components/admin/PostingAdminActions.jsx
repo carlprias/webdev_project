@@ -15,7 +15,7 @@ import { localToday } from '../../utils/validation';
 const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /**
- * Edit / close / reopen / remove / restore for one posting, with the confirmation dialogs.
+ * Edit / close / reopen / remove / restore / permanently delete one posting.
  * Used on both the postings list and the posting detail page.
  */
 export default function PostingAdminActions({ posting, onDone, compact = false }) {
@@ -47,6 +47,7 @@ export default function PostingAdminActions({ posting, onDone, compact = false }
         {!removed && posting.postingStatus === 'closed' && <Button variant="secondary" small onClick={() => setDialog(expired ? 'reopen-date' : 'reopen')} aria-label={`Reopen ${name}`}>Reopen</Button>}
         {!removed && <Button variant="ghost" small className="btn-danger-text" onClick={() => setDialog('remove')} aria-label={`Remove ${name}`}>Remove</Button>}
         {removed && <Button small onClick={() => setDialog('restore')} aria-label={`Restore ${name}`}>Restore</Button>}
+        <Button variant="ghost" small className="btn-danger-text" onClick={() => setDialog('delete')} aria-label={`Delete permanently ${name}`}>Delete permanently</Button>
       </div>
 
       {dialog === 'close' && (
@@ -90,6 +91,12 @@ export default function PostingAdminActions({ posting, onDone, compact = false }
       {dialog === 'restore' && (
         <ConfirmDialog title="Restore posting" confirmLabel="Restore" busy={busy} onCancel={close} onConfirm={() => act(() => adminService.restoreJob(posting.id), 'Posting restored. It stays closed until it is reopened.')}>
           <p>Restore <strong>{name}</strong>? It becomes visible again but stays closed until it is reopened.</p>
+          {error && <Alert type="error">{error}</Alert>}
+        </ConfirmDialog>
+      )}
+      {dialog === 'delete' && (
+        <ConfirmDialog title="Delete posting permanently?" confirmLabel="Delete permanently" danger busy={busy} onCancel={close} onConfirm={() => act(() => adminService.deleteJob(posting.id), 'Posting permanently deleted.')}>
+          <p>Delete <strong>{name}</strong> permanently? Its applications, submitted documents, and saved opportunities will also be deleted. This cannot be undone.</p>
           {error && <Alert type="error">{error}</Alert>}
         </ConfirmDialog>
       )}

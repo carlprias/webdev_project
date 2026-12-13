@@ -33,7 +33,7 @@ Notable error codes: `VALIDATION_ERROR`, `INVALID_CREDENTIALS`, `EMAIL_EXISTS`, 
 | PUT | `/account/profile` | Update own name, age, sex, address, city, contact number. Email and role are never changed here. |
 | PUT | `/account/password` | `{ currentPassword, newPassword, confirmPassword }`. Signs out all other sessions and emails a notice. |
 
-## Student profile (role: student)
+## Applicant profile (roles: student or employer)
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -74,12 +74,12 @@ Files are sent with `X-Content-Type-Options: nosniff` and `Cache-Control: privat
 
 An administrator cannot change their own status or role. Every action is written to the activity log. Responses never contain password hashes or OTPs.
 
-## Opportunities (public; a signed-in student also gets their own application)
+## Opportunities (public; signed-in students and employers also get their own application)
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/jobs` | Browse and search published opportunities. Returns `{ jobs, pagination }`. |
-| GET | `/jobs/:id` | Full details of one posting, including organization info and required documents. A signed-in student also receives `application` (their own reference and status) if they applied. |
+| GET | `/jobs/:id` | Full details of one posting, including organization info and required documents. A signed-in student or employer also receives their own `application` and `saved` status. |
 
 `GET /jobs` query parameters (all optional):
 
@@ -151,7 +151,7 @@ Ties are broken by the nearest deadline.
 |---|---|---|---|
 | POST | `/applications` | student | Submit an application (multipart form, see below). |
 | PATCH | `/applications/:id/resubmission` | admin | `{ allowed: true | false }`. Permits (or revokes) one resubmission by the student. |
-| GET | `/applications/:id/resume` | the student, the posting's employer, or an admin | Download the resume submitted with that application. |
+| GET | `/applications/:id/resume` | the applicant, the posting's employer, or an admin | Download the resume submitted with that application. |
 | GET | `/applications/:id/documents/:docId` | same | Download one supporting document. |
 
 **`POST /applications` form fields**
@@ -182,7 +182,7 @@ Files: PDF, DOC, DOCX, JPG or PNG, up to 5 MB each. The server checks the type, 
 | Method | Path | Who | Purpose |
 |---|---|---|---|
 | GET | `/applications` | student, employer, admin | List applications, scoped by role: a student sees their own, an employer sees applicants to their own postings, an admin sees all. |
-| GET | `/students/applications`, `/students/applications/:id` | student | The same data for a student's own applications. |
+| GET | `/students/applications`, `/students/applications/:id` | student or employer | The same data for the caller's own applications. An employer's outgoing applications are separate from the applicants to their postings. |
 | GET | `/employer/jobs/:id/applications` | employer (owner) | Applicants of one posting. Someone else's posting returns `404`. |
 | GET | `/applications/:id` | the student, the posting's employer, or an admin | Full details: documents, cover letter, history, and for employers/admins the applicant's contact details and recruitment profile. |
 | GET | `/applications/:id/history` | same | The recorded status history. |
@@ -242,6 +242,7 @@ All endpoints below are admin-only. Students, employers and anonymous visitors r
 | GET | `/admin/jobs/:id` | Full details of any posting, including the employer's contact email and removal information. |
 | POST | `/admin/jobs/:id/remove` | `{ reason }` (5 to 500 characters). Soft removal, described below. |
 | POST | `/admin/jobs/:id/restore` | Brings a removed posting back (it stays closed until reopened). |
+| DELETE | `/admin/jobs/:id` | Permanently deletes the posting, its applications, submitted documents, and saved entries. Uploaded application files are also removed. |
 | GET | `/admin/applications` | All applications. Query: `status`, `jobId`, `studentId`, `q`, `sort`, `page`, `limit`. Same shape as the employer list, plus `resubmissionAllowed`. |
 | GET | `/admin/status-changes` | Every status change, newest first, with the application, opportunity, student, who acted, from and to status, and remarks. Query: `status` (new status), `kind` (`decisions` for employer decisions, `submissions`), `q`, `page`, `limit`. |
 | GET | `/admin/activity-logs` | The audit log, newest first, with the user's name, email and role, the details and the IP address. Query: `q`, `action`, `userId`, `from` and `to` (YYYY-MM-DD), `page`, `limit` (maximum 100). Also returns every action name that exists, for filter menus. |
@@ -252,29 +253,29 @@ All endpoints below are admin-only. Students, employers and anonymous visitors r
 
 Existing endpoints that administrators also use: `PUT /jobs/:id` (edit any posting), `PATCH /jobs/:id/status` (close or reopen), `GET /applications/:id` (application details), `PATCH /applications/:id/resubmission` (allow or withdraw a resubmission), and the user management endpoints from Phase 3.
 
-**Removing a posting.** Removing is not deleting. The posting disappears from browsing, search, recommendations and reminders, and new applications to it are refused. Its employer can no longer edit, close, reopen or delete it (`409 POSTING_REMOVED`) and is told why by notification and email, but still sees the applicants and can still decide them. Students keep their application records. An open posting is also closed; a draft stays a draft. An administrator can restore it. Permanent deletion remains available only for postings that have no applications.
+**Removing a posting.** Removing is not deleting. The posting disappears from browsing, search, recommendations and reminders, and new applications to it are refused. Its employer can no longer edit, close, reopen or delete it (`409 POSTING_REMOVED`) and is told why by notification and email, but still sees the applicants and can still decide them. Students keep their application records. An open posting is also closed; a draft stays a draft. An administrator can restore it. Employers may permanently delete only postings without applications; administrators can permanently delete any posting, which also removes its applications and uploaded files.
 
 **Settings.** `registrationEnabled = false` makes `POST /auth/register` return `403 REGISTRATION_CLOSED`; existing users can still sign in. `deadlineRemindersEnabled = false` stops the reminder job and the manual run. Every real change is written to the activity log.
 
 ## Saved opportunities, document library and organizations (Phase 10)
 
-### Saved opportunities (role: student)
+### Saved opportunities (role: student or employer)
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/students/saved` | The student's saved postings, newest save first. Query: `status` (`all`, `open`, `closed`), `page`, `limit` (maximum 50). Each item is a normal opportunity card plus `saved: true`, `savedAt` and `applied`. Postings that were removed, or whose employer is no longer active, are left out; closed postings stay. |
+| GET | `/students/saved` | The caller's saved postings, newest save first. Query: `status` (`all`, `open`, `closed`), `page`, `limit` (maximum 50). Each item is a normal opportunity card plus `saved: true`, `savedAt` and `applied`. Postings that were removed, or whose employer is no longer active, are left out; closed postings stay. |
 | PUT | `/students/saved/:jobId` | Saves a posting. Idempotent. Returns `{ saved: true, savedCount }`. `404` for drafts, scheduled, removed or unknown postings; `409 SAVED_LIMIT` after 200 saved postings. |
 | DELETE | `/students/saved/:jobId` | Removes it. Idempotent. Returns `{ saved: false, savedCount }`. |
 
 Students also receive a boolean `saved` on every card in `GET /jobs` and on the dashboard lists, and on `GET /jobs/:id`. Visitors, employers and administrators never receive the field. The student dashboard `stats` gains `savedJobs`.
 
-### Document library (role: student)
+### Document library (role: student or employer)
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/students/documents` | `{ documents: [{ id, label, name, size, createdAt }], limit: 20 }`. The stored path is never returned. |
 | POST | `/students/documents` | Multipart: `file` (PDF, DOC, DOCX, JPG, PNG, up to 5 MB, contents verified) and `label` (2 to 100 characters, markup removed). `201`. `409 LIBRARY_FULL` at 20 documents. A rejected upload is deleted from disk. |
-| GET | `/students/documents/:id/download` | The owner only. Another student's document answers `404`, exactly like a missing one. |
+| GET | `/students/documents/:id/download` | The owner only. Another user's document answers `404`, exactly like a missing one. |
 | DELETE | `/students/documents/:id` | Deletes the row and the file. Applications that used it are not affected. |
 
 **Using the library in an application.** `POST /applications` accepts `libraryDocumentIds` (repeat the field, one id each). Each chosen document is copied into the application, takes the library label as its type, and counts toward the "required documents" check and the 8-document limit. An id that does not belong to the student gives `400` with `errors.documents`. Because the application keeps its own copy, deleting a library document later never changes a submission, and the employer can still download it.

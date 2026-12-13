@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import Icon from '../common/Icon';
 import { studentService } from '../../services/profileService';
 
-/** Bookmark toggle. Only rendered for students (the API sends `saved` only to them). Updates at once and rolls back on failure. */
+/** Bookmark toggle. Rendered for students and employers who can apply (the API sends `saved` to both). */
 export default function SaveButton({ jobId, saved: initial, title = '', onChange }) {
   const [saved, setSaved] = useState(!!initial);
   const [busy, setBusy] = useState(false);

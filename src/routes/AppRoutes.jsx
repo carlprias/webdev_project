@@ -90,16 +90,20 @@ export default function AppRoutes() {
       <Route element={<ProtectedRoute roles={[ROLES.STUDENT]} />}>
         <Route element={<DashboardLayout />}>
           <Route path="/student/dashboard" element={<Navigate to="/student/opportunities" replace />} />
+          <Route path="/student/notifications" element={<StudentNotificationsPage />} />
+          <Route path="/student/settings" element={<AccountSettingsPage />} />
+          <Route path="/student/employer-site" element={<EmployerSitePage />} />
+          <Route path="/student/employer-site/register" element={<EmployerSitePage register />} />
+        </Route>
+      </Route>
+      <Route element={<ProtectedRoute roles={[ROLES.STUDENT, ROLES.EMPLOYER]} />}>
+        <Route element={<DashboardLayout />}>
           <Route path="/student/saved" element={<SavedOpportunitiesPage />} />
           <Route path="/student/documents" element={<DocumentsPage />} />
           <Route path="/student/organizations" element={<OrganizationsPage student />} />
           <Route path="/student/organizations/:id" element={<OrganizationDetailPage student />} />
           <Route path="/student/applications" element={<MyApplicationsPage />} />
           <Route path="/student/applications/:id" element={<ApplicationDetailsPage />} />
-          <Route path="/student/notifications" element={<StudentNotificationsPage />} />
-          <Route path="/student/settings" element={<AccountSettingsPage />} />
-          <Route path="/student/employer-site" element={<EmployerSitePage />} />
-          <Route path="/student/employer-site/register" element={<EmployerSitePage register />} />
         </Route>
       </Route>
       <Route element={<ProtectedRoute roles={[ROLES.EMPLOYER]} />}>

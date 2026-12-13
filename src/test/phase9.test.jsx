@@ -7,7 +7,7 @@ vi.mock('../services/authService', () => ({ authService: { me: vi.fn(), logout: 
 vi.mock('../services/adminService', () => ({
   adminService: {
     getUser: vi.fn(), updateUser: vi.fn(),
-    dashboard: vi.fn(), listJobs: vi.fn(), getJob: vi.fn(), removeJob: vi.fn(), restoreJob: vi.fn(), listApplications: vi.fn(), statusChanges: vi.fn(),
+    dashboard: vi.fn(), listJobs: vi.fn(), getJob: vi.fn(), removeJob: vi.fn(), restoreJob: vi.fn(), deleteJob: vi.fn(), listApplications: vi.fn(), statusChanges: vi.fn(),
     activityLogs: vi.fn(), getSettings: vi.fn(), updateSettings: vi.fn(), closeExpired: vi.fn(), sendReminders: vi.fn(), listUsers: vi.fn(),
   },
 }));
@@ -204,6 +204,18 @@ describe('postings oversight', () => {
     await u.click(within(await rowFor('Bad Posting')).getByRole('button', { name: 'Restore Bad Posting' }));
     await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Restore' }));
     await waitFor(() => expect(adminService.restoreJob).toHaveBeenCalledWith(3));
+  });
+
+  it('permanently deletes a posting and confirms its applications will also be removed', async () => {
+    adminService.deleteJob.mockResolvedValue({ posting: { id: 1 } });
+    renderAt('/admin/postings');
+    const u = userEvent.setup();
+    await u.click(within(await rowFor('Web Intern')).getByRole('button', { name: 'Delete permanently Web Intern' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/applications, submitted documents, and saved opportunities/)).toBeInTheDocument();
+    await u.click(within(dialog).getByRole('button', { name: 'Delete permanently' }));
+    await waitFor(() => expect(adminService.deleteJob).toHaveBeenCalledWith(1));
+    expect(await screen.findByText('Posting permanently deleted.')).toBeInTheDocument();
   });
 
   it('closes after confirmation, and reopening an expired posting asks for a new deadline', async () => {

@@ -125,7 +125,11 @@ describe('employer analytics page', () => {
     analyticsService.employer.mockResolvedValue(employerData());
     renderAt('/employer/analytics', 'employer');
     expect(await screen.findByRole('heading', { name: 'Analytics' })).toBeInTheDocument();
-    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByText('Analytics')).toBeInTheDocument();
+    const nav = within(screen.getByRole('navigation', { name: 'Main' }));
+    expect(nav.getByText('Analytics')).toBeInTheDocument();
+    const links = nav.getAllByRole('link').map((link) => link.textContent.trim());
+    const browseIndex = links.indexOf('Browse opportunities');
+    expect(links.slice(browseIndex + 1, browseIndex + 5)).toEqual(['Saved opportunities', 'Organizations', 'My applications', 'My documents']);
     const summary = screen.getByRole('region', { name: 'Summary' });
     expect(within(summary).getByText('8')).toBeInTheDocument();
     expect(within(summary).getByText('50%')).toBeInTheDocument();

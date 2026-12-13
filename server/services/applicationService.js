@@ -177,7 +177,7 @@ async function setResubmission(actor, applicationId, allowed, ip) {
 }
 
 /**
- * Who may open an application's files: the student who applied, the employer who owns the posting, or an administrator.
+ * Who may open an application's files: the account that applied, the employer who owns the posting, or an administrator.
  * Anyone else is told the file does not exist.
  */
 async function authorizeFileAccess(user, applicationId) {
@@ -190,7 +190,7 @@ async function authorizeFileAccess(user, applicationId) {
   const a = rows[0];
   const roles = user.roles || [user.role];
   const allowed = a && (roles.includes('admin')
-    || (roles.includes('student') && String(a.student_id) === String(user.id))
+    || ((roles.includes('student') || roles.includes('employer')) && String(a.student_id) === String(user.id))
     || (roles.includes('employer') && String(a.employer_id) === String(user.id)));
   if (!allowed) throw new HttpError(404, 'File not found.', 'NOT_FOUND');
   return a;

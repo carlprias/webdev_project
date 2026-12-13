@@ -1,4 +1,4 @@
-/* A student's reusable document library (certificates, endorsement letters, transcripts, ...). */
+/* An applicant's reusable document library (certificates, endorsement letters, transcripts, ...). */
 const { query } = require('../config/db');
 const HttpError = require('../utils/httpError');
 const files = require('./fileService');

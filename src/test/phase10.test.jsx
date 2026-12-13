@@ -92,7 +92,7 @@ describe('SaveButton', () => {
 });
 
 describe('JobCard', () => {
-  it('shows the save button only when the API supplied a saved flag (students)', () => {
+  it('shows the save button only when the API supplied a saved flag (students and employers)', () => {
     const { rerender } = renderCard(<JobCard job={card()} basePath="/opportunities" />);
     expect(screen.queryByRole('button', { name: /Save/ })).not.toBeInTheDocument();
     rerender(<MemoryRouter><JobCard job={card({ saved: false })} basePath="/student/opportunities" /></MemoryRouter>);
@@ -107,9 +107,14 @@ describe('JobCard', () => {
 });
 
 describe('opportunity details', () => {
-  it('students can save from the details page; visitors and employers do not see the button', async () => {
+  it('students can save from the details page', async () => {
     jobService.get.mockResolvedValue({ job: fullJob({ saved: false }) });
     renderAt('/student/opportunities/5');
+    expect(await screen.findByRole('button', { name: /^Save/ })).toBeInTheDocument();
+  });
+  it('employers can save from the details page', async () => {
+    jobService.get.mockResolvedValue({ job: fullJob({ saved: false }) });
+    renderAt('/student/opportunities/5', person('employer'));
     expect(await screen.findByRole('button', { name: /^Save/ })).toBeInTheDocument();
   });
   it('visitors see no save button', async () => {
@@ -147,10 +152,11 @@ describe('saved opportunities page', () => {
     renderAt('/student/saved');
     expect(await screen.findByRole('alert')).toHaveTextContent('Server broke.');
   });
-  it('is not available to employers or visitors', async () => {
+  it('is available to employers', async () => {
+    studentService.listSaved.mockResolvedValue({ jobs: [], pagination: pg(0) });
     renderAt('/student/saved', person('employer'));
-    expect(await screen.findByRole('heading', { name: /Welcome, Ana/ })).toBeInTheDocument();
-    expect(studentService.listSaved).not.toHaveBeenCalled();
+    expect(await screen.findByRole('heading', { name: 'Saved opportunities' })).toBeInTheDocument();
+    expect(studentService.listSaved).toHaveBeenCalled();
   });
 });
 

@@ -73,15 +73,15 @@ export default function OpportunityDetails({ id, basePath }) {
             <li className={`badge badge-posting-${job.status}`}>{job.status === 'open' ? 'Open' : 'Closed'}</li>
           </ul>
           <h1>{job.title}</h1>
-          <p className="job-org"><Link to={`${user?.role === 'student' ? '/student/organizations' : '/organizations'}/${job.organization.id}`}>{job.organization.name}</Link></p>
+          <p className="job-org"><Link to={`${canApplyAsApplicant ? '/student/organizations' : '/organizations'}/${job.organization.id}`}>{job.organization.name}</Link></p>
           <p className={deadline.urgent ? 'deadline-urgent' : 'muted'}>{deadline.text}</p>
-          {user?.role === 'student' && job.saved !== undefined && <SaveButton jobId={job.id} saved={job.saved} title={job.title} />}
+          {canApplyAsApplicant && job.saved !== undefined && <SaveButton jobId={job.id} saved={job.saved} title={job.title} />}
         </div>
       </header>
 
       {job.status === 'closed' && <Alert type="info">This posting is closed and is no longer accepting applications.</Alert>}
       {job.application && (
-        <Alert type="success">You applied to this opportunity. Reference <strong>{job.application.reference}</strong>, status: <strong>{job.application.status}</strong>. {user?.role === 'student' && <Link to={`/student/applications/${job.application.id}`}>View application</Link>}</Alert>
+        <Alert type="success">You applied to this opportunity. Reference <strong>{job.application.reference}</strong>, status: <strong>{job.application.status}</strong>. {canApplyAsApplicant && <Link to={`/student/applications/${job.application.id}`}>View application</Link>}</Alert>
       )}
       {canResubmit && <Alert type="info">An administrator has allowed you to resubmit this application.</Alert>}
       {canApply && (
@@ -93,7 +93,7 @@ export default function OpportunityDetails({ id, basePath }) {
       {canApplyAsApplicant && isOwnOrganization && <Alert type="info">You cannot apply to your own organization’s posting.</Alert>}
       {!user && job.status === 'open' && (
         <div className="card cta-inline">
-          <p style={{ margin: 0 }}>Sign in or create a student account to apply.</p>
+          <p style={{ margin: 0 }}>Sign in or create an account to apply.</p>
           <div className="hero-actions" style={{ margin: 0 }}>
             <Link className="btn btn-primary" to="/login" state={{ from: { pathname: `/student/opportunities/${job.id}/apply` } }}>Sign in to apply</Link>
             <Link className="btn btn-secondary" to="/register">Create account</Link>
