@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Alert from '../common/Alert';
 import Button from '../common/Button';
 import ConfirmDialog from '../common/ConfirmDialog';
+import Icon from '../common/Icon';
 import Modal from '../common/Modal';
 import TextAreaField from '../forms/TextAreaField';
 import TextField from '../forms/TextField';
@@ -24,7 +25,63 @@ export default function PostingAdminActions({ posting, onDone, compact = false }
   const [error, setError] = useState('');
   const [reason, setReason] = useState('');
   const [deadline, setDeadline] = useState(addDays(14));
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
+  const menuRef = useRef(null);
+  const menuButtonRef = useRef(null);
   const close = () => { setDialog(null); setError(''); setReason(''); setBusy(false); };
+  const showDialog = (action) => { setMenuOpen(false); setDialog(action); };
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onDown = (event) => {
+      if (!menuRef.current?.contains(event.target) && !menuButtonRef.current?.contains(event.target)) setMenuOpen(false);
+    };
+    const onKey = (event) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    const closeOnViewportChange = () => setMenuOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', closeOnViewportChange, true);
+    window.addEventListener('resize', closeOnViewportChange);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', closeOnViewportChange, true);
+      window.removeEventListener('resize', closeOnViewportChange);
+    };
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (menuOpen) menuRef.current?.querySelector('[role="menuitem"]')?.focus();
+  }, [menuOpen]);
+
+  const moveMenuFocus = (event) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const items = [...(menuRef.current?.querySelectorAll('[role="menuitem"]') || [])];
+    if (!items.length) return;
+    event.preventDefault();
+    const current = items.indexOf(document.activeElement);
+    const next = event.key === 'Home' ? 0
+      : event.key === 'End' ? items.length - 1
+        : (current + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length;
+    items[next]?.focus();
+  };
+  const toggleMenu = () => {
+    if (menuOpen) { setMenuOpen(false); return; }
+    const rect = menuButtonRef.current.getBoundingClientRect();
+    const menuHeight = 140;
+    const top = rect.bottom + menuHeight + 4 > window.innerHeight
+      ? Math.max(8, rect.top - menuHeight - 4)
+      : rect.bottom + 4;
+    const left = Math.max(8, Math.min(rect.right - 150, window.innerWidth - 158));
+    setMenuPosition({ top, left });
+    setMenuOpen(true);
+  };
 
   const act = async (fn, message) => {
     setBusy(true);
@@ -41,13 +98,32 @@ export default function PostingAdminActions({ posting, onDone, compact = false }
   return (
     <>
       <div className="row-actions">
+        <Button variant="ghost" small className="posting-action-icon btn-danger-text" onClick={() => showDialog('delete')} aria-label={`Delete permanently ${name}`} title="Delete permanently">
+          <Icon name="trash" />
+        </Button>
+        <div className="posting-action-menu">
+          <button
+            ref={menuButtonRef}
+            type="button"
+            className="btn btn-ghost btn-sm posting-action-icon"
+            aria-label={`More actions for ${name}`}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={toggleMenu}
+          >
+            <Icon name="more-horizontal" />
+          </button>
+          {menuOpen && (
+            <div className="posting-action-dropdown" role="menu" aria-label={`Actions for ${name}`} ref={menuRef} onKeyDown={moveMenuFocus} style={menuPosition}>
+              <Link role="menuitem" to={`/admin/postings/${posting.id}/edit`} onClick={() => setMenuOpen(false)}>Edit</Link>
+              {!removed && posting.postingStatus === 'open' && <button type="button" role="menuitem" onClick={() => showDialog('close')}>Close</button>}
+              {!removed && posting.postingStatus === 'closed' && <button type="button" role="menuitem" onClick={() => showDialog(expired ? 'reopen-date' : 'reopen')}>Reopen</button>}
+              {!removed && <button type="button" role="menuitem" className="posting-action-danger" onClick={() => showDialog('remove')}>Remove</button>}
+              {removed && <button type="button" role="menuitem" onClick={() => showDialog('restore')}>Restore</button>}
+            </div>
+          )}
+        </div>
         {!compact && <Link className="btn btn-ghost btn-sm" to={`/admin/postings/${posting.id}`}>View</Link>}
-        <Link className="btn btn-secondary btn-sm" to={`/admin/postings/${posting.id}/edit`} aria-label={`Edit ${name}`}>Edit</Link>
-        {!removed && posting.postingStatus === 'open' && <Button variant="secondary" small onClick={() => setDialog('close')} aria-label={`Close ${name}`}>Close</Button>}
-        {!removed && posting.postingStatus === 'closed' && <Button variant="secondary" small onClick={() => setDialog(expired ? 'reopen-date' : 'reopen')} aria-label={`Reopen ${name}`}>Reopen</Button>}
-        {!removed && <Button variant="ghost" small className="btn-danger-text" onClick={() => setDialog('remove')} aria-label={`Remove ${name}`}>Remove</Button>}
-        {removed && <Button small onClick={() => setDialog('restore')} aria-label={`Restore ${name}`}>Restore</Button>}
-        <Button variant="ghost" small className="btn-danger-text" onClick={() => setDialog('delete')} aria-label={`Delete permanently ${name}`}>Delete permanently</Button>
       </div>
 
       {dialog === 'close' && (

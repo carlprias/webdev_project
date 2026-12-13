@@ -15,7 +15,7 @@ const isoDay = (offset) => {
 const valid = (o = {}) => ({
   title: `P5 ${stamp} Web Intern`, opportunityType: 'internship', employmentType: 'internship', workArrangement: 'hybrid', workLocation: 'Main Campus',
   description: 'Build things.\nLearn lots.', responsibilities: 'Write code', qualifications: 'Knows JS', educationalRequirements: 'BS IT',
-  requiredSkills: ['JavaScript', 'SQL'], requiredDocuments: ['Resume', 'Cover letter'], salaryOrAllowance: 'PHP 5,000', availablePositions: 2,
+  requiredSkills: ['JavaScript', 'SQL'], requiredDocuments: ['Resume', 'Cover letter'], salaryFrom: 5000, salaryTo: 5000, availablePositions: 2,
   internshipDuration: '3 months', openingDate: isoDay(0), deadline: isoDay(14), ...o,
 });
 const post = (body, who = 'a') => srv.api('/jobs', { cookies: jar[who], body });
@@ -73,6 +73,10 @@ test('field validation: category/employment match, dates, positions, lengths, en
   await err({ openingDate: 'tomorrow' }, 'openingDate');
   await err({ availablePositions: 0 }, 'availablePositions');
   await err({ availablePositions: 1.5 }, 'availablePositions');
+  await err({ salaryFrom: 5000, salaryTo: null }, 'salaryTo');
+  await err({ salaryFrom: 10000, salaryTo: 5000 }, 'salaryTo');
+  await err({ salaryFrom: -1, salaryTo: 5000 }, 'salaryFrom');
+  await err({ salaryOrAllowance: 'Negotiable' }, 'salaryOrAllowance');
   await err({ requiredSkills: 'SQL' }, 'requiredSkills');
   await err({ title: 'x'.repeat(201) }, 'title');
   await err({ description: 'x'.repeat(10001) }, 'description');
@@ -138,15 +142,15 @@ test('close and reopen: reopening needs a future deadline, otherwise a new one i
 });
 
 test('editing a published posting keeps it complete and valid', async () => {
-  const ok = await srv.api(`/jobs/${ids.open}`, { method: 'PUT', cookies: jar.a, body: valid({ salaryOrAllowance: 'PHP 6,000', deadline: isoDay(9) }) });
+  const ok = await srv.api(`/jobs/${ids.open}`, { method: 'PUT', cookies: jar.a, body: valid({ salaryFrom: 6000, salaryTo: 10000, deadline: isoDay(9) }) });
   assert.equal(ok.status, 200);
-  assert.equal(ok.json.posting.salaryOrAllowance, 'PHP 6,000');
+  assert.equal(ok.json.posting.salaryOrAllowance, 'PHP 6,000 - PHP 10,000');
   const strip = await srv.api(`/jobs/${ids.open}`, { method: 'PUT', cookies: jar.a, body: valid({ qualifications: '' }) });
   assert.equal(strip.status, 400, 'a published posting cannot lose required fields');
   const past = await srv.api(`/jobs/${ids.open}`, { method: 'PUT', cookies: jar.a, body: valid({ deadline: isoDay(-1) }) });
   assert.equal(past.status, 400);
   const pub = (await srv.api(`/jobs/${ids.open}`, { method: 'GET' })).json.job;
-  assert.equal(pub.salaryOrAllowance, 'PHP 6,000', 'students see the edit');
+  assert.equal(pub.salaryOrAllowance, 'PHP 6,000 - PHP 10,000', 'students see the edit');
 });
 
 test('ownership: another employer sees nothing; a student cannot manage; an admin can oversee', async () => {
@@ -163,8 +167,9 @@ test('ownership: another employer sees nothing; a student cannot manage; an admi
   const mine = await srv.api('/employer/jobs?limit=50', { method: 'GET', cookies: jar.b });
   assert.equal(mine.json.postings.length, 0, 'employer B lists only their own');
 
-  const adminEdit = await srv.api(`/jobs/${ids.open}`, { method: 'PUT', cookies: jar.adm, body: valid({ salaryOrAllowance: 'Set by admin' }) });
+  const adminEdit = await srv.api(`/jobs/${ids.open}`, { method: 'PUT', cookies: jar.adm, body: valid({ salaryFrom: 7000, salaryTo: 9000 }) });
   assert.equal(adminEdit.status, 200);
+  assert.equal(adminEdit.json.posting.salaryOrAllowance, 'PHP 7,000 - PHP 9,000');
   const adminClose = await srv.api(`/jobs/${ids.open}/status`, { method: 'PATCH', cookies: jar.adm, body: { status: 'closed' } });
   assert.equal(adminClose.json.posting.postingStatus, 'closed');
   await patchStatus(ids.open, { status: 'open' });

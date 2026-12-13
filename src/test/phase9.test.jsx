@@ -156,15 +156,23 @@ describe('postings oversight', () => {
     expect(open.getByText('Open', { selector: '.badge' })).toBeInTheDocument();
     expect(open.getByText('3 days left')).toBeInTheDocument();
     expect(open.getByRole('link', { name: /View 4 applications to Web Intern/ })).toHaveAttribute('href', '/admin/applications?jobId=1');
-    expect(open.getByRole('link', { name: 'Edit Web Intern' })).toHaveAttribute('href', '/admin/postings/1/edit');
-    expect(open.getByRole('button', { name: 'Close Web Intern' })).toBeInTheDocument();
-    expect(open.getByRole('button', { name: 'Remove Web Intern' })).toBeInTheDocument();
-    expect(within(await rowFor('Old Job')).getByRole('button', { name: 'Reopen Old Job' })).toBeInTheDocument();
+    const deleteIcon = open.getByRole('button', { name: 'Delete permanently Web Intern' });
+    const moreActions = open.getByRole('button', { name: 'More actions for Web Intern' });
+    const view = open.getByRole('link', { name: 'View' });
+    expect(deleteIcon.compareDocumentPosition(moreActions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(moreActions.compareDocumentPosition(view) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(open.queryByRole('link', { name: 'Edit Web Intern' })).toBeNull();
+    await userEvent.click(moreActions);
+    const menu = within(await screen.findByRole('menu', { name: 'Actions for Web Intern' }));
+    expect(menu.getByRole('menuitem', { name: 'Edit' })).toHaveAttribute('href', '/admin/postings/1/edit');
+    expect(menu.getByRole('menuitem', { name: 'Close' })).toBeInTheDocument();
+    expect(menu.getByRole('menuitem', { name: 'Remove' })).toBeInTheDocument();
+    expect(within(await rowFor('Old Job')).getByRole('button', { name: 'More actions for Old Job' })).toBeInTheDocument();
     const removed = within(await rowFor('Bad Posting'));
     expect(removed.getByText('Removed', { selector: '.badge' })).toBeInTheDocument();
     expect(removed.getByText(/Removed: Misleading pay/)).toBeInTheDocument();
-    expect(removed.getByRole('button', { name: 'Restore Bad Posting' })).toBeInTheDocument();
-    expect(removed.queryByRole('button', { name: /^Remove/ })).toBeNull();
+    await userEvent.click(removed.getByRole('button', { name: 'More actions for Bad Posting' }));
+    expect(within(await screen.findByRole('menu', { name: 'Actions for Bad Posting' })).getByRole('menuitem', { name: 'Restore' })).toBeInTheDocument();
   });
 
   it('search, company, category, status, deadline and sort go to the API', async () => {
@@ -183,7 +191,8 @@ describe('postings oversight', () => {
     adminService.removeJob.mockResolvedValue({ posting: {} });
     renderAt('/admin/postings');
     const u = userEvent.setup();
-    await u.click(within(await rowFor('Web Intern')).getByRole('button', { name: 'Remove Web Intern' }));
+    await u.click(within(await rowFor('Web Intern')).getByRole('button', { name: 'More actions for Web Intern' }));
+    await u.click(within(await screen.findByRole('menu', { name: 'Actions for Web Intern' })).getByRole('menuitem', { name: 'Remove' }));
     const dialog = await screen.findByRole('dialog');
     const confirm = within(dialog).getByRole('button', { name: 'Remove posting' });
     expect(confirm).toBeDisabled();
@@ -201,7 +210,8 @@ describe('postings oversight', () => {
     adminService.restoreJob.mockResolvedValue({ posting: {} });
     renderAt('/admin/postings');
     const u = userEvent.setup();
-    await u.click(within(await rowFor('Bad Posting')).getByRole('button', { name: 'Restore Bad Posting' }));
+    await u.click(within(await rowFor('Bad Posting')).getByRole('button', { name: 'More actions for Bad Posting' }));
+    await u.click(within(await screen.findByRole('menu', { name: 'Actions for Bad Posting' })).getByRole('menuitem', { name: 'Restore' }));
     await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Restore' }));
     await waitFor(() => expect(adminService.restoreJob).toHaveBeenCalledWith(3));
   });
@@ -222,10 +232,12 @@ describe('postings oversight', () => {
     postingService.setStatus.mockResolvedValue({ posting: {} });
     renderAt('/admin/postings');
     const u = userEvent.setup();
-    await u.click(within(await rowFor('Web Intern')).getByRole('button', { name: 'Close Web Intern' }));
+    await u.click(within(await rowFor('Web Intern')).getByRole('button', { name: 'More actions for Web Intern' }));
+    await u.click(within(await screen.findByRole('menu', { name: 'Actions for Web Intern' })).getByRole('menuitem', { name: 'Close' }));
     await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Close posting' }));
     await waitFor(() => expect(postingService.setStatus).toHaveBeenCalledWith(1, 'closed'));
-    await u.click(within(await rowFor('Old Job')).getByRole('button', { name: 'Reopen Old Job' }));
+    await u.click(within(await rowFor('Old Job')).getByRole('button', { name: 'More actions for Old Job' }));
+    await u.click(within(await screen.findByRole('menu', { name: 'Actions for Old Job' })).getByRole('menuitem', { name: 'Reopen' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/passed its deadline/)).toBeInTheDocument();
     const date = within(dialog).getByLabelText('New application deadline');
@@ -238,7 +250,8 @@ describe('postings oversight', () => {
     adminService.removeJob.mockRejectedValue({ response: { status: 409, data: { code: 'ALREADY_REMOVED', message: 'This posting has already been removed.' } } });
     renderAt('/admin/postings');
     const u = userEvent.setup();
-    await u.click(within(await rowFor('Web Intern')).getByRole('button', { name: 'Remove Web Intern' }));
+    await u.click(within(await rowFor('Web Intern')).getByRole('button', { name: 'More actions for Web Intern' }));
+    await u.click(within(await screen.findByRole('menu', { name: 'Actions for Web Intern' })).getByRole('menuitem', { name: 'Remove' }));
     const d = await screen.findByRole('dialog');
     await u.type(within(d).getByLabelText(/Reason/), 'Valid reason');
     await u.click(within(d).getByRole('button', { name: 'Remove posting' }));
@@ -268,15 +281,18 @@ describe('posting detail and admin edit', () => {
     expect(screen.getByRole('link', { name: 'hr@acme.test' })).toHaveAttribute('href', 'mailto:hr@acme.test');
     for (const h of ['Description', 'Responsibilities', 'Qualifications', 'Educational requirements', 'Required skills', 'Required documents', 'At a glance']) expect(screen.getByRole('heading', { name: h })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View applications' })).toHaveAttribute('href', '/admin/applications?jobId=1');
-    expect(screen.getByRole('link', { name: 'Edit Web Intern' })).toHaveAttribute('href', '/admin/postings/1/edit');
-    expect(screen.getByRole('button', { name: 'Remove Web Intern' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Web Intern' }));
+    const menu = within(await screen.findByRole('menu', { name: 'Actions for Web Intern' }));
+    expect(menu.getByRole('menuitem', { name: 'Edit' })).toHaveAttribute('href', '/admin/postings/1/edit');
+    expect(menu.getByRole('menuitem', { name: 'Remove' })).toBeInTheDocument();
   });
   it('shows who removed a posting and why', async () => {
     adminService.getJob.mockResolvedValue({ posting: { ...posting, displayStatus: 'removed', removal: { removedAt: new Date().toISOString(), reason: 'Misleading pay', removedBy: 'Ada Min' } } });
     renderAt('/admin/postings/1');
     expect(await screen.findByText(/Reason: Misleading pay/)).toBeInTheDocument();
     expect(screen.getByText(/by Ada Min/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Restore Web Intern' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Web Intern' }));
+    expect(within(await screen.findByRole('menu', { name: 'Actions for Web Intern' })).getByRole('menuitem', { name: 'Restore' })).toBeInTheDocument();
   });
   it('an administrator edits through the same form and saves with the posting endpoint', async () => {
     adminService.getJob.mockResolvedValue({ posting });

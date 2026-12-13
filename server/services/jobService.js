@@ -112,7 +112,7 @@ async function listJobs(q = {}, user = null) {
   return { jobs, pagination: pageMeta(pg, total) };
 }
 
-/** Full posting details. Students also get their own application (if any) for this posting. */
+/** Full posting details. Applicant accounts also get their own application (if any) for this posting. */
 async function getJob(id, user) {
   if (!/^\d{1,18}$/.test(String(id))) throw new HttpError(404, 'Opportunity not found.', 'NOT_FOUND');
   const { rows } = await query(

@@ -92,15 +92,42 @@ describe('posting form (create)', () => {
     await u.type(screen.getByLabelText('Qualifications'), 'SQL');
     await u.type(screen.getByLabelText('Educational requirements'), 'Any degree');
     await u.type(screen.getByLabelText('Required skills'), 'SQL{Enter}Excel{Enter}');
+    await u.type(screen.getByLabelText('Salary or allowance starts from (PHP)'), '5000');
+    await u.type(screen.getByLabelText('Salary or allowance up to (PHP)'), '10000');
     await u.type(screen.getByLabelText('Application deadline'), iso(20));
     await u.click(screen.getByRole('button', { name: 'Publish posting' }));
     await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Publish' }));
     await waitFor(() => expect(postingService.create).toHaveBeenCalled());
     expect(postingService.create.mock.calls[0][0]).toMatchObject({
       title: 'Data Analyst', opportunityType: 'job', employmentType: 'full_time', workArrangement: 'remote', workLocation: 'Remote office, Test City, Test Province',
-      requiredSkills: ['SQL', 'Excel'], deadline: iso(20), availablePositions: null, publish: true,
+      requiredSkills: ['SQL', 'Excel'], salaryFrom: 5000, salaryTo: 10000, deadline: iso(20), availablePositions: null, publish: true,
     });
     expect(await screen.findByText(/Posting published/)).toBeInTheDocument();
+  });
+
+  it('requires both numeric compensation bounds in ascending order', async () => {
+    renderAt('/employer/postings/new');
+    const u = userEvent.setup();
+    const from = await screen.findByLabelText('Salary or allowance starts from (PHP)');
+    const to = screen.getByLabelText('Salary or allowance up to (PHP)');
+    expect(from).toHaveAttribute('type', 'number');
+    expect(to).toHaveAttribute('type', 'number');
+    await u.type(from, '5000');
+    await u.click(screen.getByRole('button', { name: 'Save as draft' }));
+    expect(await screen.findByText('Enter both amounts to set a range.')).toBeInTheDocument();
+    expect(postingService.create).not.toHaveBeenCalled();
+
+    await u.type(to, '4000');
+    await u.click(screen.getByRole('button', { name: 'Save as draft' }));
+    expect(await screen.findByText('The upper amount must be at least the starting amount.')).toBeInTheDocument();
+    expect(postingService.create).not.toHaveBeenCalled();
+  });
+
+  it('converts an existing text-only amount into numeric bounds when editing', async () => {
+    postingService.get.mockResolvedValue({ posting: stored({ salaryOrAllowance: 'PHP 5,000 monthly allowance' }) });
+    renderAt('/employer/postings/5/edit');
+    expect(await screen.findByLabelText('Salary or allowance starts from (PHP)')).toHaveValue(5000);
+    expect(screen.getByLabelText('Salary or allowance up to (PHP)')).toHaveValue(5000);
   });
 
   it('shows server-side field errors next to the fields', async () => {
@@ -110,7 +137,6 @@ describe('posting form (create)', () => {
     await u.type(await screen.findByLabelText('Job or internship title'), 'Ok');
     await u.selectOptions(screen.getByLabelText('Category'), 'job');
     await u.click(screen.getByRole('button', { name: 'Save as draft' }));
-    await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save draft' }));
     await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save draft' }));
     expect(await screen.findByText('Title must be 200 characters or fewer.')).toBeInTheDocument();
   });

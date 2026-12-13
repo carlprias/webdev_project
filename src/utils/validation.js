@@ -76,6 +76,19 @@ export function validatePostingForm(f, { complete, today = localToday() }) {
   if (f.availablePositions !== '' && (!Number.isInteger(Number(f.availablePositions)) || Number(f.availablePositions) < 1 || Number(f.availablePositions) > 1000)) {
     e.availablePositions = 'Enter a whole number from 1 to 1000.';
   }
+  const hasSalaryFrom = f.salaryFrom !== '' && f.salaryFrom !== null && f.salaryFrom !== undefined;
+  const hasSalaryTo = f.salaryTo !== '' && f.salaryTo !== null && f.salaryTo !== undefined;
+  if (f.legacySalaryOrAllowance && !hasSalaryFrom && !hasSalaryTo) {
+    e.salaryFrom = 'Enter a numeric range to replace the existing text-only value.';
+  } else if (hasSalaryFrom !== hasSalaryTo) {
+    e[hasSalaryFrom ? 'salaryTo' : 'salaryFrom'] = 'Enter both amounts to set a range.';
+  } else if (hasSalaryFrom && hasSalaryTo) {
+    const from = Number(f.salaryFrom);
+    const to = Number(f.salaryTo);
+    if (!Number.isSafeInteger(from) || from < 0) e.salaryFrom = 'Enter a non-negative whole number.';
+    if (!Number.isSafeInteger(to) || to < 0) e.salaryTo = 'Enter a non-negative whole number.';
+    if (!e.salaryFrom && !e.salaryTo && to < from) e.salaryTo = 'The upper amount must be at least the starting amount.';
+  }
   if (complete) {
     const need = {
       description: 'Description is required before publishing.',

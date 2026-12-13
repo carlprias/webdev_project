@@ -131,7 +131,7 @@ Ties are broken by the nearest deadline.
 | GET | `/employer/jobs/:id` | employer | One of the employer's own postings, with every field (for editing). |
 | GET | `/employer/dashboard` | employer | Posting counts (job, internship, active, closed, draft), application counts by status, and the 8 most recent applications to the employer's postings. |
 
-**Posting fields:** `title`, `opportunityType` (`job` | `internship`), `employmentType`, `workLocation`, `workArrangement`, `description`, `responsibilities`, `qualifications`, `educationalRequirements`, `requiredSkills[]`, `requiredDocuments[]`, `salaryOrAllowance`, `availablePositions`, `internshipDuration`, `openingDate`, `deadline`.
+**Posting fields:** `title`, `opportunityType` (`job` | `internship`), `employmentType`, `workLocation`, `workArrangement`, `description`, `responsibilities`, `qualifications`, `educationalRequirements`, `requiredSkills[]`, `requiredDocuments[]`, `salaryFrom`, `salaryTo`, `availablePositions`, `internshipDuration`, `openingDate`, `deadline`. Compensation bounds are optional non-negative whole PHP amounts, but must be provided together; responses expose the formatted range as `salaryOrAllowance` (for example, `PHP 5,000 - PHP 12,000`).
 
 **Rules**
 - A draft needs only `title` and `opportunityType`. Publishing, reopening, and editing anything already published require: description, responsibilities, qualifications, educational requirements, employment type, work location, deadline and at least one required skill. The database also enforces that a non-draft posting has a description, employment type, location and deadline.
@@ -149,7 +149,7 @@ Ties are broken by the nearest deadline.
 
 | Method | Path | Who | Purpose |
 |---|---|---|---|
-| POST | `/applications` | student | Submit an application (multipart form, see below). |
+| POST | `/applications` | student or employer | Submit an application (multipart form, see below). |
 | PATCH | `/applications/:id/resubmission` | admin | `{ allowed: true | false }`. Permits (or revokes) one resubmission by the student. |
 | GET | `/applications/:id/resume` | the applicant, the posting's employer, or an admin | Download the resume submitted with that application. |
 | GET | `/applications/:id/documents/:docId` | same | Download one supporting document. |

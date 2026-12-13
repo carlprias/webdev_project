@@ -16,14 +16,21 @@ const EMPLOYMENT_BY_TYPE = { internship: ['internship'], job: ['full_time', 'par
 const TYPE_OPTIONS = [{ value: 'job', label: 'Job' }, { value: 'internship', label: 'Internship' }];
 
 export const emptyPosting = () => ({
-  title: '', opportunityType: '', employmentType: '', workArrangement: '', workLocation: '', internshipDuration: '', salaryOrAllowance: '',
+  title: '', opportunityType: '', employmentType: '', workArrangement: '', workLocation: '', internshipDuration: '', salaryFrom: '', salaryTo: '', legacySalaryOrAllowance: '',
   availablePositions: '', openingDate: localToday(), deadline: '', description: '', responsibilities: '', qualifications: '',
   educationalRequirements: '', requiredSkills: [], requiredDocuments: [],
 });
 
+const parseSalaryRange = (value) => {
+  const amounts = String(value || '').match(/(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/g) || [];
+  if (!amounts.length) return { salaryFrom: '', salaryTo: '', legacySalaryOrAllowance: value || '' };
+  const numbers = amounts.map((amount) => amount.replace(/,/g, ''));
+  return { salaryFrom: numbers[0], salaryTo: numbers[numbers.length - 1], legacySalaryOrAllowance: '' };
+};
+
 const fromPosting = (p) => ({
   title: p.title || '', opportunityType: p.opportunityType || '', employmentType: p.employmentType || '', workArrangement: p.workArrangement || '',
-  workLocation: p.workLocation || '', internshipDuration: p.internshipDuration || '', salaryOrAllowance: p.salaryOrAllowance || '',
+  workLocation: p.workLocation || '', internshipDuration: p.internshipDuration || '', ...parseSalaryRange(p.salaryOrAllowance),
   availablePositions: p.availablePositions ?? '', openingDate: p.openingDate || '', deadline: p.deadline || '', description: p.description || '',
   responsibilities: p.responsibilities || '', qualifications: p.qualifications || '', educationalRequirements: p.educationalRequirements || '',
   requiredSkills: p.requiredSkills || [], requiredDocuments: p.requiredDocuments || [],
@@ -88,8 +95,10 @@ export default function PostingForm({ posting = null, submit, lockCategory = fal
 
   const set = (name) => (valueOrEvent) => {
     const value = valueOrEvent?.target ? valueOrEvent.target.value : valueOrEvent;
-    setForm((f) => ({ ...f, [name]: value }));
-    if (errors[name]) setErrors((er) => ({ ...er, [name]: undefined }));
+    const compensationField = name === 'salaryFrom' || name === 'salaryTo';
+    setForm((f) => ({ ...f, [name]: value, ...(compensationField ? { legacySalaryOrAllowance: '' } : {}) }));
+    if (compensationField) setErrors((er) => ({ ...er, salaryFrom: undefined, salaryTo: undefined }));
+    else if (errors[name]) setErrors((er) => ({ ...er, [name]: undefined }));
   };
 
   const setType = (e) => {
@@ -110,6 +119,8 @@ export default function PostingForm({ posting = null, submit, lockCategory = fal
     const locationChanged = !!provinceCode || !!cityCode || !!locationDetails.trim();
     const normalized = {
       ...form,
+      salaryFrom: form.salaryFrom === '' ? null : Number(form.salaryFrom),
+      salaryTo: form.salaryTo === '' ? null : Number(form.salaryTo),
       workLocation: locationChanged
         ? [locationDetails.trim(), cityName, provinceName].filter(Boolean).join(', ')
         : form.workLocation,
@@ -187,7 +198,9 @@ export default function PostingForm({ posting = null, submit, lockCategory = fal
       <section className="card section-card">
         <h2>Compensation, capacity and schedule</h2>
         <div className="form-grid">
-          <TextField label="Salary or internship allowance (optional)" value={form.salaryOrAllowance} onChange={set('salaryOrAllowance')} error={errors.salaryOrAllowance} />
+          {form.legacySalaryOrAllowance && <p className="field-hint span-2">This posting has an older text-only compensation value. Enter a numeric range to replace it before saving.</p>}
+          <TextField label="Salary or allowance starts from (PHP)" type="number" min="0" step="1" inputMode="numeric" value={form.salaryFrom} onChange={set('salaryFrom')} error={errors.salaryFrom} hint="Optional; enter both amounts to set a range." />
+          <TextField label="Salary or allowance up to (PHP)" type="number" min="0" step="1" inputMode="numeric" value={form.salaryTo} onChange={set('salaryTo')} error={errors.salaryTo} hint="Enter both amounts; the upper amount must be at least the starting amount." />
           <TextField label="Available positions (optional)" type="number" inputMode="numeric" min="1" value={form.availablePositions} onChange={set('availablePositions')} error={errors.availablePositions} />
           {form.opportunityType === 'internship' && <TextField label="Internship duration (optional)" hint="For example: 3 months" value={form.internshipDuration} onChange={set('internshipDuration')} error={errors.internshipDuration} />}
           <TextField label="Applications open" type="date" min={localToday()} value={form.openingDate} onChange={set('openingDate')} error={errors.openingDate} />

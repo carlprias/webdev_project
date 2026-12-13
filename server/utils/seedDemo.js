@@ -29,17 +29,17 @@ const ORGS = [
 
 // [org, title, type, employment, arrangement, location, skills, deadline offset days, posted days ago, salary]
 const JOBS = [
-  ['itsc', 'Web Development Intern', 'internship', 'internship', 'hybrid', 'Main Campus', ['React', 'JavaScript', 'SQL'], 12, 1, 'PHP 6,000 monthly allowance'],
+  ['itsc', 'Web Development Intern', 'internship', 'internship', 'hybrid', 'Main Campus', ['React', 'JavaScript', 'SQL'], 12, 1, 'PHP 6,000 - PHP 6,000'],
   ['itsc', 'Help Desk Student Assistant', 'job', 'part_time', 'on_site', 'Main Campus', ['Customer Service', 'Troubleshooting'], 5, 2, 'PHP 80/hour'],
-  ['itsc', 'Network Operations Intern', 'internship', 'internship', 'on_site', 'Main Campus', ['Networking', 'Linux'], 25, 6, 'PHP 5,000 monthly allowance'],
+  ['itsc', 'Network Operations Intern', 'internship', 'internship', 'on_site', 'Main Campus', ['Networking', 'Linux'], 25, 6, 'PHP 5,000 - PHP 5,000'],
   ['library', 'Library Student Assistant', 'job', 'part_time', 'on_site', 'Library Building', ['Organization', 'Customer Service'], 3, 3, 'PHP 75/hour'],
   ['library', 'Digital Archiving Intern', 'internship', 'internship', 'hybrid', 'Library Building', ['Excel', 'Attention to detail'], 18, 10, 'Stipend provided'],
   ['library', 'Event Support Staff (Book Fair)', 'job', 'temporary', 'on_site', 'Main Campus', ['Teamwork', 'Communication'], 8, 4, 'PHP 600/day'],
   ['brightbyte', 'Junior Backend Developer', 'job', 'full_time', 'hybrid', 'Downtown', ['Node.js', 'SQL', 'Git'], 20, 1, 'PHP 25,000 - 30,000 monthly'],
-  ['brightbyte', 'UI/UX Design Intern', 'internship', 'internship', 'remote', 'Remote', ['Figma', 'Canva'], 14, 5, 'PHP 4,000 monthly allowance'],
+  ['brightbyte', 'UI/UX Design Intern', 'internship', 'internship', 'remote', 'Remote', ['Figma', 'Canva'], 14, 5, 'PHP 4,000 - PHP 4,000'],
   ['brightbyte', 'Data Analyst', 'job', 'full_time', 'remote', 'Remote', ['SQL', 'Excel', 'Python'], 30, 8, 'PHP 28,000 monthly'],
   ['brightbyte', 'QA Tester (Contract)', 'job', 'temporary', 'on_site', 'Downtown', ['Testing', 'Attention to detail'], 6, 12, 'PHP 22,000 monthly'],
-  ['brightbyte', 'Social Media Intern', 'internship', 'internship', 'remote', 'Remote', ['Canva', 'Writing'], -3, 30, 'PHP 3,000 monthly allowance'],
+  ['brightbyte', 'Social Media Intern', 'internship', 'internship', 'remote', 'Remote', ['Canva', 'Writing'], -3, 30, 'PHP 3,000 - PHP 3,000'],
 ];
 
 async function remove() {

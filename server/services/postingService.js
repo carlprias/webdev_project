@@ -47,7 +47,7 @@ const rowToInput = (r) => ({
   title: r.title, opportunityType: r.opportunity_type, description: r.description, responsibilities: r.responsibilities,
   qualifications: r.qualifications, educationalRequirements: r.educational_requirements, requiredSkills: r.required_skills,
   requiredDocuments: r.required_documents, employmentType: r.employment_type, workLocation: r.work_location,
-  workArrangement: r.work_arrangement, internshipDuration: r.internship_duration, salaryOrAllowance: r.salary_or_allowance,
+  workArrangement: r.work_arrangement, internshipDuration: r.internship_duration,
   availablePositions: r.available_positions, openingDate: r.opening_date, deadline: r.deadline,
 });
 

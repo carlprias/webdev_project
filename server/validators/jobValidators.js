@@ -27,6 +27,22 @@ function cleanList(raw, maxItems, maxLen) {
   return { list };
 }
 
+function parseAmount(raw, field, errors) {
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (!(typeof raw === 'number' && Number.isSafeInteger(raw) || typeof raw === 'string' && /^\d+$/.test(raw))) {
+    errors[field] = 'Enter a non-negative whole number.';
+    return null;
+  }
+  const amount = Number(raw);
+  if (!Number.isSafeInteger(amount) || amount < 0) {
+    errors[field] = 'Enter a non-negative whole number.';
+    return null;
+  }
+  return amount;
+}
+
+const formatAmount = (amount) => amount.toLocaleString('en-PH');
+
 /**
  * Validates a posting. `complete` means the posting will be published (open or closed), so every required
  * field must be present. A draft only needs a title and an opportunity type.
@@ -36,6 +52,17 @@ function validatePosting(body = {}, { complete, requireFutureDeadline, today }) 
   const errors = {};
   const skills = cleanList(body.requiredSkills, 30, 50);
   const docs = cleanList(body.requiredDocuments, 15, 100);
+  const salaryFrom = parseAmount(body.salaryFrom, 'salaryFrom', errors);
+  const salaryTo = parseAmount(body.salaryTo, 'salaryTo', errors);
+
+  if (body.salaryOrAllowance !== undefined && body.salaryOrAllowance !== null && body.salaryOrAllowance !== '') {
+    errors.salaryOrAllowance = 'Enter compensation using the numeric range fields.';
+  }
+  if (salaryFrom !== null && salaryTo === null && !errors.salaryTo) errors.salaryTo = 'Enter both amounts to set a range.';
+  if (salaryTo !== null && salaryFrom === null && !errors.salaryFrom) errors.salaryFrom = 'Enter both amounts to set a range.';
+  if (salaryFrom !== null && salaryTo !== null && salaryTo < salaryFrom) {
+    errors.salaryTo = 'The upper amount must be at least the starting amount.';
+  }
 
   const d = {
     title: cleanText(body.title),
@@ -50,7 +77,7 @@ function validatePosting(body = {}, { complete, requireFutureDeadline, today }) 
     workLocation: cleanText(body.workLocation) || null,
     workArrangement: body.workArrangement || null,
     internshipDuration: cleanText(body.internshipDuration) || null,
-    salaryOrAllowance: cleanText(body.salaryOrAllowance) || null,
+    salaryOrAllowance: salaryFrom === null || salaryTo === null ? null : `PHP ${formatAmount(salaryFrom)} - PHP ${formatAmount(salaryTo)}`,
     availablePositions: body.availablePositions === '' || body.availablePositions === null || body.availablePositions === undefined ? null : Number(body.availablePositions),
     openingDate: body.openingDate || null,
     deadline: body.deadline || null,
@@ -69,7 +96,6 @@ function validatePosting(body = {}, { complete, requireFutureDeadline, today }) 
   }
   if (d.workArrangement && !ARRANGEMENTS.includes(d.workArrangement)) errors.workArrangement = 'Choose a valid work arrangement.';
   if (d.workLocation && d.workLocation.length > 200) errors.workLocation = 'Location must be 200 characters or fewer.';
-  if (d.salaryOrAllowance && d.salaryOrAllowance.length > 120) errors.salaryOrAllowance = 'Must be 120 characters or fewer.';
   if (d.internshipDuration && d.internshipDuration.length > 80) errors.internshipDuration = 'Must be 80 characters or fewer.';
   for (const f of ['description', 'responsibilities', 'qualifications', 'educationalRequirements']) {
     if (d[f] && d[f].length > 10000) errors[f] = 'Must be 10,000 characters or fewer.';
