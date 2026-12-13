@@ -206,7 +206,6 @@ async function logout({ sessionId, refreshToken }, ip, userId) {
 }
 
 async function getCurrentUser(userId) {
-  async function getCurrentUser(userId) {
   const { rows } = await query(
     `SELECT u.*, EXISTS (
        SELECT 1 FROM employer_profiles ep
@@ -222,7 +221,6 @@ async function getCurrentUser(userId) {
   }
 
   return toPublicUser(publicUserWithRoles(rows[0]));
-}
 }
 
 module.exports = {
