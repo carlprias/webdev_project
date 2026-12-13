@@ -6,6 +6,7 @@ import Modal from '../common/Modal';
 import StatusBadge from '../common/StatusBadge';
 import { PageLoader } from '../common/Spinner';
 import AdminUserInfoForm from './AdminUserInfoForm';
+import TextField from '../forms/TextField';
 import { adminService } from '../../services/adminService';
 import { parseApiError } from '../../utils/errors';
 import { ROLE_LABELS } from '../../utils/roles';
@@ -17,12 +18,16 @@ export default function UserDetailModal({ userId, currentUserId, onClose, onChan
   const [busy, setBusy] = useState('');
   const [pendingStatus, setPendingStatus] = useState('');
   const [pendingDelete, setPendingDelete] = useState(false);
+  const [selectedRole, setSelectedRole] = useState('');
+  const [pendingRole, setPendingRole] = useState('');
+  const [organizationName, setOrganizationName] = useState('');
+  const [roleError, setRoleError] = useState('');
 
-  const apply = (res) => { setUser(res.user); onChanged(); };
+  const apply = (res) => { setUser(res.user); setSelectedRole(res.user.role); onChanged(); };
 
   useEffect(() => {
     adminService.getUser(userId)
-      .then((r) => { setUser(r.user); })
+      .then((r) => { setUser(r.user); setSelectedRole(r.user.role); })
       .catch((e) => setLoadError(parseApiError(e).message));
   }, [userId]);
 
@@ -45,6 +50,19 @@ export default function UserDetailModal({ userId, currentUserId, onClose, onChan
     if (!pendingStatus) return;
     await run(pendingStatus, () => adminService.setStatus(user.id, pendingStatus), `Account ${pendingStatus === 'active' ? 'activated' : pendingStatus === 'deactivated' ? 'deactivated' : 'suspended'}.`);
     setPendingStatus('');
+  };
+  const requestRoleChange = () => {
+    setRoleError('');
+    if (selectedRole === 'employer' && !user.organizationName && !organizationName.trim()) {
+      setRoleError('Organization name is required when assigning the employer role.');
+      return;
+    }
+    setPendingRole(selectedRole);
+  };
+  const roleAction = async () => {
+    if (!pendingRole) return;
+    await run('role', () => adminService.setRole(user.id, pendingRole, organizationName.trim() || undefined), `Role changed to ${ROLE_LABELS[pendingRole]}. The user must sign in again.`);
+    setPendingRole('');
   };
   const deleteAction = async () => {
     if (!user) return;
@@ -78,6 +96,28 @@ export default function UserDetailModal({ userId, currentUserId, onClose, onChan
           </dl>
 
           <Alert type={message.type || 'info'}>{message.text}</Alert>
+
+          <section className="modal-section">
+            <h3>Account role</h3>
+            <div className="control-row">
+              <label className="field">
+                <span>Role</span>
+                <select
+                  className="select"
+                  value={selectedRole}
+                  disabled={isSelf || busy}
+                  onChange={(event) => { setSelectedRole(event.target.value); setRoleError(''); }}
+                >
+                  {Object.entries(ROLE_LABELS).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
+                </select>
+              </label>
+              {selectedRole === 'employer' && !user.organizationName && (
+                <TextField label="Organization name" value={organizationName} onChange={(event) => { setOrganizationName(event.target.value); setRoleError(''); }} error={roleError} />
+              )}
+              <Button variant="secondary" small disabled={isSelf || busy || selectedRole === user.role} onClick={requestRoleChange}>Change role</Button>
+            </div>
+            <p className="field-hint">Role changes are confirmed and sign the user out everywhere. Employers with postings cannot be changed to another role.</p>
+          </section>
 
           <section className="modal-section">
             <h3>Account controls</h3>
@@ -115,6 +155,17 @@ export default function UserDetailModal({ userId, currentUserId, onClose, onChan
           <p>{pendingStatus === 'active'
             ? <>Activate <strong>{user?.firstName} {user?.lastName}</strong> and restore account access?</>
             : <>{pendingStatus === 'deactivated' ? 'Deactivate' : 'Suspend'} <strong>{user?.firstName} {user?.lastName}</strong>? This will sign the user out everywhere.</>}</p>
+        </ConfirmDialog>
+      )}
+      {pendingRole && (
+        <ConfirmDialog
+          title="Change account role"
+          confirmLabel="Change role"
+          busy={busy === 'role'}
+          onCancel={() => setPendingRole('')}
+          onConfirm={roleAction}
+        >
+          <p>Change <strong>{user?.firstName} {user?.lastName}</strong> from <strong>{ROLE_LABELS[user?.role]}</strong> to <strong>{ROLE_LABELS[pendingRole]}</strong>? The user will be signed out everywhere.</p>
         </ConfirmDialog>
       )}
       {pendingDelete && (

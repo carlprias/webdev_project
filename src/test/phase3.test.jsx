@@ -160,6 +160,25 @@ describe('admin user management', () => {
     await waitFor(() => expect(adminService.setStatus).toHaveBeenCalledWith(8, 'suspended'));
   });
 
+  it('changes another user role only after confirmation', async () => {
+    adminService.setRole.mockResolvedValue({
+      message: 'Role updated.',
+      user: detail({ ...rows[1], role: 'employer', organizationName: 'Ben Works' }),
+    });
+    renderAt('/admin/users', 'admin', 7);
+    const u = userEvent.setup();
+    const row = (await within(await screen.findByRole('table')).findByText('Ben Lim')).closest('tr');
+    await u.click(within(row).getByRole('button', { name: 'Manage' }));
+    const detailDialog = await screen.findByRole('dialog');
+    await u.selectOptions(within(detailDialog).getByLabelText('Role'), 'employer');
+    await u.type(within(detailDialog).getByLabelText('Organization name'), 'Ben Works');
+    await u.click(within(detailDialog).getByRole('button', { name: 'Change role' }));
+    const dialogs = await screen.findAllByRole('dialog');
+    expect(dialogs.at(-1).textContent).toMatch(/from Student to Staff \/ Employer/);
+    await u.click(within(dialogs.at(-1)).getByRole('button', { name: 'Change role' }));
+    await waitFor(() => expect(adminService.setRole).toHaveBeenCalledWith(8, 'employer', 'Ben Works'));
+  });
+
   it('deletes another account only after confirmation', async () => {
     adminService.deleteUser.mockResolvedValue({ message: 'Account deleted.' });
     renderAt('/admin/users', 'admin', 7);
@@ -185,7 +204,9 @@ describe('admin user management', () => {
     expect(within(dialog).getByRole('button', { name: 'Activate' })).toBeDisabled();
     expect(within(dialog).getByRole('button', { name: 'Deactivate' })).toBeDisabled();
     expect(within(dialog).getByRole('button', { name: 'Suspend' })).toBeDisabled();
-    expect(within(dialog).queryByText('Account role')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Account role')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Role')).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Change role' })).toBeDisabled();
     expect(within(dialog).queryByText(/Email verified/i)).toBeNull();
   });
 
