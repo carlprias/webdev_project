@@ -88,11 +88,18 @@ describe('student profile page', () => {
 
 describe('employer organization profile', () => {
   it('requires an organization name and saves changes', async () => {
-    const profile = { organizationName: 'Acme', organizationDescription: '', organizationAddress: '', contactPerson: '', hasLogo: false, contactEmail: 'e@x.com', contactNumber: '0917' };
+    const profile = { organizationName: 'Acme', organizationDescription: '', organizationAddress: 'Building 2, Test City, Test Province', contactPerson: '', hasLogo: false, contactEmail: 'e@x.com', contactNumber: '0917' };
     employerService.getProfile.mockResolvedValue({ profile });
-    employerService.updateProfile.mockResolvedValue({ message: 'Organization profile saved.', profile: { ...profile, organizationName: 'Acme Careers' } });
+    employerService.updateProfile.mockImplementation(async (payload) => ({ message: 'Organization profile saved.', profile: { ...profile, ...payload } }));
     renderAt('/employer/organization', 'employer');
     const u = userEvent.setup();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Province')).toHaveValue('P1');
+      expect(screen.getByLabelText('City/Municipality')).toHaveValue('C1');
+      expect(screen.getByLabelText(/Street\/building address/)).toHaveValue('Building 2');
+    });
+    await waitFor(() => expect(screen.getByLabelText('Barangay')).not.toBeDisabled());
+    await u.selectOptions(screen.getByLabelText('Barangay'), 'B1');
     const name = await screen.findByLabelText('Organization or office name');
     await u.clear(name);
     await u.click(screen.getByRole('button', { name: 'Save organization' }));
@@ -101,7 +108,14 @@ describe('employer organization profile', () => {
     await u.type(name, 'Acme Careers');
     await u.click(screen.getByRole('button', { name: 'Save organization' }));
     await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save organization' }));
+    await waitFor(() => expect(employerService.updateProfile).toHaveBeenCalledWith(expect.objectContaining({
+      organizationAddress: 'Building 2, Test Barangay, Test City, Test Province',
+    })));
     expect(await screen.findByText('Organization profile saved.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Barangay')).toHaveValue('B1');
+      expect(screen.getByLabelText(/Street\/building address/)).toHaveValue('Building 2');
+    });
   });
 });
 
