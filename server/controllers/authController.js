@@ -50,5 +50,11 @@ exports.logout = asyncHandler(async (req, res) => {
 });
 
 exports.me = asyncHandler(async (req, res) => {
+  res.set({
+    'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+    'Pragma': 'no-cache',
+    'Expires': '0',
+  });
+
   res.json({ user: await auth.getCurrentUser(req.user.id) });
 });
