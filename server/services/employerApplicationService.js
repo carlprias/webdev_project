@@ -62,6 +62,7 @@ async function review(actor, id, decision, note, ip) {
           business_email=EXCLUDED.business_email, business_phone=EXCLUDED.business_phone, industry=EXCLUDED.industry, website=EXCLUDED.website`,
         [app.user_id, app.organization_name, app.organization_description, app.organization_address, app.contact_person, app.organization_logo, app.business_email, app.business_phone, app.industry, app.website]
       );
+      await client.query("UPDATE users SET role='employer' WHERE id=$1", [app.user_id]);
     }
     const { rows: updated } = await client.query(
       `UPDATE employer_applications SET status=$2, review_note=$3, reviewed_by=$4, reviewed_at=NOW() WHERE id=$1 RETURNING *`,

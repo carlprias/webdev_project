@@ -10,7 +10,7 @@ const STATUSES = ['active', 'deactivated', 'suspended'];
 
 const listShape = (r) => ({
   id: r.id, firstName: r.first_name, lastName: r.last_name, email: r.email, role: r.role,
-  roles: r.employer_application_status === 'approved' && r.role === 'student' ? ['student', 'employer'] : [r.role],
+  roles: [r.role],
   employerStatus: r.employer_application_status || null,
   accountStatus: r.account_status, organizationName: r.organization_name || null,
   createdAt: r.created_at, lastLoginAt: r.last_login_at,

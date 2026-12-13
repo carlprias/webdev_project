@@ -5,6 +5,7 @@ import Icon from '../common/Icon';
 import Pagination from '../common/Pagination';
 import { PageLoader } from '../common/Spinner';
 import SaveButton from './SaveButton';
+import { useAuth } from '../../contexts/AuthContext';
 import { jobService } from '../../services/jobService';
 import { fileUrls, studentService } from '../../services/profileService';
 import { parseApiError } from '../../utils/errors';
@@ -63,6 +64,7 @@ function JobRecommendation({ job, selected, onSelect }) {
 }
 
 function JobDetailPanel({ job, loading, error }) {
+  const { user } = useAuth();
   const website = safeWebsite(job?.organization?.website);
   if (!job) {
     return (
@@ -78,7 +80,7 @@ function JobDetailPanel({ job, loading, error }) {
   const canResubmit = !!job.application?.resubmissionAllowed;
   const isOwnOrganization = !!job.ownOrganization;
   const canApply = isOpen && !isOwnOrganization && (!job.application || canResubmit);
-  const companyPath = `/student/organizations/${job.organization.id}`;
+  const companyPath = `/organizations/${job.organization.id}`;
 
   return (
     <article className="student-detail-panel" aria-label={`${job.title} details`} aria-busy={loading}>
@@ -109,7 +111,7 @@ function JobDetailPanel({ job, loading, error }) {
 
         {error && <Alert type="error">{error}</Alert>}
         {job.application && (
-          <Alert type="info">You applied to this opportunity. Status: <strong>{job.application.status}</strong>. <Link to={`/student/applications/${job.application.id}`}>View application</Link></Alert>
+          <Alert type="info">You applied to this opportunity. Status: <strong>{job.application.status}</strong>. {user?.role === 'student' && <Link to={`/student/applications/${job.application.id}`}>View application</Link>}</Alert>
         )}
         {canApply
           ? <Link className="btn btn-primary btn-lg student-apply-button" to={`/student/opportunities/${job.id}/apply`}>{canResubmit ? 'Resubmit application' : 'Apply now'}</Link>

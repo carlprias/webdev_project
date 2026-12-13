@@ -95,7 +95,7 @@ describe('Apply Now on the details page', () => {
     renderAt('/student/opportunities/5');
     expect(await screen.findByRole('link', { name: 'Apply now' })).toHaveAttribute('href', '/student/opportunities/5/apply');
   });
-  it('is hidden when the posting is closed, when already applied, and for employers', async () => {
+  it('is hidden when the posting is closed or already applied, but available to employers', async () => {
     jobService.get.mockResolvedValue({ job: job({ status: 'closed' }) });
     const a = renderAt('/student/opportunities/5');
     await screen.findByText(/no longer accepting applications/);
@@ -110,8 +110,7 @@ describe('Apply Now on the details page', () => {
 
     jobService.get.mockResolvedValue({ job: job() });
     renderAt('/opportunities/5', { ...student, role: 'employer' });
-    await screen.findByRole('heading', { name: 'Web Intern' });
-    expect(screen.queryByRole('link', { name: /Apply now/ })).toBeNull();
+    expect(await screen.findByRole('link', { name: 'Apply now' })).toHaveAttribute('href', '/student/opportunities/5/apply');
   });
   it('offers "Resubmit application" when an administrator allowed it', async () => {
     jobService.get.mockResolvedValue({ job: job({ application: { id: 1, reference: 'CIJ-2026-ABCDEF', status: 'rejected', appliedAt: new Date().toISOString(), resubmissionAllowed: true } }) });
@@ -296,10 +295,13 @@ describe('application flow', () => {
     expect(await screen.findByText(/allowed you to resubmit/)).toBeInTheDocument();
   });
 
-  it('applying is a student-only page', async () => {
+  it('allows employers to apply to other organizations', async () => {
+    studentProfileWithoutResume();
+    jobService.get.mockResolvedValue({ job: job() });
     renderAt('/student/opportunities/5/apply', { ...student, role: 'employer' });
-    expect(await screen.findByRole('heading', { name: /Welcome, Ana/ })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /Apply:/ })).toBeNull();
+    expect(await screen.findByRole('heading', { name: /Apply:/ })).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Browse opportunities' }))
+      .toHaveAttribute('href', '/student/opportunities');
   });
 
   function studentProfileWithoutResume() {

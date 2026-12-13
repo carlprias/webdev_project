@@ -121,7 +121,7 @@ export default function DashboardLayout() {
   const activeRole = location.pathname.startsWith('/employer/') && (user.roles || []).includes('employer') ? 'employer' : user.role;
   const navItems = [...(NAV[activeRole] || [])];
   if (activeRole === 'student' && (user.roles || []).includes('employer')) navItems.push({ to: '/employer/dashboard', label: 'Employer Dashboard', icon: 'building' });
-  if (activeRole === 'employer' && (user.roles || []).includes('student')) navItems.push({ to: '/student/opportunities', label: 'Browse opportunities', icon: 'cap', highlight: true });
+  if (activeRole === 'employer') navItems.push({ to: '/student/opportunities', label: 'Browse opportunities', icon: 'search', highlight: true });
 
   const signOut = async () => {
     setSigningOut(true);

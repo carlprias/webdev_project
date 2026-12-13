@@ -44,6 +44,7 @@ before(async () => {
   ids.emp2 = await seedUser(email('emp2'), 'employer', { org: `P6 ${stamp} Other Org` });
   ids.gone = await seedUser(email('gone'), 'employer', { org: `P6 ${stamp} Gone` });
   ids.adm = await seedUser(email('adm'), 'admin');
+  ids.approved = await seedUser(email('approved'), 'student', { last: 'Approved' });
   for (const n of ['s1', 's2', 's3', 's4', 's5']) ids[n] = await seedUser(email(n), 'student', { last: `Stud${n}` });
 
   job.main = await addJob(ids.emp, 'Main', { docs: ['Resume', 'Cover letter', 'School endorsement letter'] });
@@ -60,6 +61,7 @@ before(async () => {
   jar.emp = await srv.loginAs(email('emp'));
   jar.emp2 = await srv.loginAs(email('emp2'));
   jar.adm = await srv.loginAs(email('adm'));
+  jar.approved = await srv.loginAs(email('approved'));
   // s1 has a resume on the profile (uploaded through the real endpoint)
   assert.equal((await srv.api('/students/resume', { cookies: jar.s1, form: formWith(pdfBlob('profile resume'), 'cv.pdf') })).status, 201);
 });
@@ -79,6 +81,29 @@ after(async () => {
 test('employer accounts cannot submit applications to their own postings', async () => {
   const r = await apply('emp', job.main);
   assert.equal(r.status, 403);
+});
+
+test('admin approval makes a student employer-only and employer can apply elsewhere', async () => {
+  const { rows } = await query(
+    `INSERT INTO employer_applications
+      (user_id, organization_name, contact_person, business_email, business_phone, organization_address, industry, organization_description)
+     VALUES ($1,'Approved Applicant Org','Approved Applicant',$2,'09171234567','1 Test St','Technology','Test organization')
+     RETURNING id`,
+    [ids.approved, email('business')]
+  );
+  const review = await srv.api(`/admin/employer-applications/${rows[0].id}`, {
+    method: 'PATCH', cookies: jar.adm, body: { decision: 'approved' },
+  });
+  assert.equal(review.status, 200, JSON.stringify(review.json));
+
+  const currentUser = await srv.api('/auth/me', { method: 'GET', cookies: jar.approved });
+  assert.equal(currentUser.json.user.role, 'employer');
+  assert.deepEqual(currentUser.json.user.roles, ['employer']);
+  assert.equal((await srv.api('/students/profile', { method: 'GET', cookies: jar.approved })).status, 200);
+
+  const application = await apply('approved', job.plain, { resumeSource: 'upload' });
+  assert.equal(application.status, 201, JSON.stringify(application.json));
+  assert.equal(String((await query('SELECT student_id FROM applications WHERE id=$1', [application.json.application.id])).rows[0].student_id), String(ids.approved));
 });
 
 test('submitting with the profile resume: reference, pending status, stored documents, history and audit', async () => {

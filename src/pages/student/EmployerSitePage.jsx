@@ -131,7 +131,7 @@ export default function EmployerSitePage({ register = false }) {
   };
 
   if (application?.status === 'approved') {
-    return <section className="employer-site-hero"><span className="employer-site-icon"><Icon name="building" size={28} /></span><span className="employer-app-status approved">Approved employer</span><h1>Your employer portal is ready</h1><p>Your account now has student and employer access. Switch between both dashboards whenever you need.</p><Link className="btn btn-primary" to="/employer/dashboard">Open Employer Dashboard</Link></section>;
+    return <section className="employer-site-hero"><span className="employer-site-icon"><Icon name="building" size={28} /></span><span className="employer-app-status approved">Approved employer</span><h1>Your employer portal is ready</h1><p>Your account is now an employer account. You can manage postings and still apply to other organizations’ opportunities.</p><Link className="btn btn-primary" to="/employer/dashboard">Open Employer Dashboard</Link></section>;
   }
   if (application?.status === 'pending') {
     return <section className="employer-site-hero"><span className="employer-site-icon"><Icon name="building" size={28} /></span><span className="employer-app-status pending">Pending verification</span><h1>Application submitted</h1><p>We received your application for <strong>{application.organizationName}</strong>. An administrator will review the company details. Your student opportunities and applications remain available while you wait.</p><Link to="/student/opportunities">Browse opportunities</Link></section>;

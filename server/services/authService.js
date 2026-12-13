@@ -29,17 +29,9 @@ const toPublicUser = (u) => ({
   createdAt: u.created_at,
 });
 
-const findUserByEmail = async (email) => (await query(
-  `SELECT u.*, EXISTS (
-     SELECT 1 FROM employer_profiles ep
-     WHERE ep.user_id = u.id
-   ) AS employer_approved
-   FROM users u
-   WHERE u.email = $1`,
-  [email]
-)).rows[0];
+const findUserByEmail = async (email) => (await query('SELECT * FROM users WHERE email = $1', [email])).rows[0];
 
-const publicUserWithRoles = (u) => ({ ...u, roles: u.role === 'admin' ? ['admin'] : u.role === 'employer' ? ['employer'] : ['student', ...(u.employer_approved ? ['employer'] : [])] });
+const publicUserWithRoles = (u) => ({ ...u, roles: [u.role] });
 
 // ---------- Registration ----------
 async function register(data, ip) {
@@ -172,11 +164,7 @@ async function resetPassword({ email, password }, ip) {
 async function refreshSession(refreshToken, ctx) {
   if (!refreshToken) throw new HttpError(401, 'Please sign in to continue.', 'UNAUTHENTICATED');
   const { rows } = await query(
-    `SELECT s.id AS session_id, s.created_at, s.expires_at, u.*,
-            EXISTS (
-  SELECT 1 FROM employer_profiles ep
-  WHERE ep.user_id = u.id
-) AS employer_approved
+    `SELECT s.id AS session_id, s.created_at, s.expires_at, u.*
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.refresh_token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()`,
     [hashRefreshToken(refreshToken)]
@@ -207,12 +195,7 @@ async function logout({ sessionId, refreshToken }, ip, userId) {
 
 async function getCurrentUser(userId) {
   const { rows } = await query(
-    `SELECT u.*, EXISTS (
-       SELECT 1 FROM employer_profiles ep
-       WHERE ep.user_id = u.id
-     ) AS employer_approved
-     FROM users u
-     WHERE u.id = $1`,
+    'SELECT * FROM users WHERE id = $1',
     [userId]
   );
 

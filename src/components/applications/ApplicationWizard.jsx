@@ -223,7 +223,7 @@ export default function ApplicationWizard({ job, user, hasProfileResume, basePat
             <ul className="plain-list">{result.documents.map((d) => <li key={d.id}>{d.type}: {d.name}</li>)}</ul>
           </>
         )}
-        <p className="muted">Your application has been sent to the employer. You can monitor its status through My applications. Keep your reference number.</p>
+        <p className="muted">{user.role === 'student' ? 'Your application has been sent to the employer. You can monitor its status through My applications. Keep your reference number.' : 'Your application has been sent to the employer. Keep your reference number to check its status.'}</p>
         <div className="hero-actions">
           <Link className="btn btn-primary" to={`${basePath}/${job.id}`}>Back to the opportunity</Link>
           <Link className="btn btn-secondary" to={basePath}>Browse more opportunities</Link>

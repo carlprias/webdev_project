@@ -17,8 +17,7 @@ const authenticate = asyncHandler(async (req, res, next) => {
   }
 
   const { rows } = await query(
-    `SELECT u.id, u.role, u.email, u.first_name, u.last_name, u.account_status,
-            EXISTS (SELECT 1 FROM employer_applications ea WHERE ea.user_id=u.id AND ea.status='approved') AS employer_approved
+    `SELECT u.id, u.role, u.email, u.first_name, u.last_name, u.account_status
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.id = $1 AND s.user_id = $2 AND s.revoked_at IS NULL AND s.expires_at > NOW()`,
     [payload.sid, payload.sub]
@@ -29,7 +28,7 @@ const authenticate = asyncHandler(async (req, res, next) => {
     throw new HttpError(403, 'This account cannot access the system.', 'ACCOUNT_INACTIVE');
   }
   // Role always comes from the database, never from the token alone.
-  const roles = user.role === 'admin' ? ['admin'] : user.role === 'employer' ? ['employer'] : ['student', ...(user.employer_approved ? ['employer'] : [])];
+  const roles = [user.role];
   req.user = { id: user.id, role: user.role, roles, email: user.email, firstName: user.first_name, lastName: user.last_name, sessionId: payload.sid };
   next();
 });
@@ -42,8 +41,7 @@ const optionalAuth = asyncHandler(async (req, res, next) => {
   try {
     const payload = verifyAccessToken(token);
     const { rows } = await query(
-      `SELECT u.id, u.role, u.email, u.first_name, u.last_name,
-              EXISTS (SELECT 1 FROM employer_applications ea WHERE ea.user_id=u.id AND ea.status='approved') AS employer_approved
+      `SELECT u.id, u.role, u.email, u.first_name, u.last_name
          FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.id = $1 AND s.user_id = $2 AND s.revoked_at IS NULL AND s.expires_at > NOW()
           AND u.account_status = 'active'`,
@@ -51,7 +49,7 @@ const optionalAuth = asyncHandler(async (req, res, next) => {
     );
     if (rows[0]) {
       const u = rows[0];
-      const roles = u.role === 'admin' ? ['admin'] : u.role === 'employer' ? ['employer'] : ['student', ...(u.employer_approved ? ['employer'] : [])];
+      const roles = [u.role];
       req.user = { id: u.id, role: u.role, roles, email: u.email, firstName: u.first_name, lastName: u.last_name, sessionId: payload.sid };
     }
   } catch { /* invalid or expired token: treat as anonymous */ }

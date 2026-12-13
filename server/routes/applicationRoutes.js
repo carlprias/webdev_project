@@ -6,8 +6,8 @@ const { uploadFields } = require('../services/fileService');
 const { MAX_DOCUMENTS } = require('../validators/applicationValidators');
 
 router.use(authenticate);
-// Students submit applications (multipart: fields + "resume" (0-1 file) + "documents" (0-8 files)).
-router.post('/', authorize('student'), uploadFields('application', { resume: 1, documents: MAX_DOCUMENTS, selfie: 1 }), c.submit);
+// Students and approved employers may apply to other organizations' postings.
+router.post('/', authorize('student', 'employer'), uploadFields('application', { resume: 1, documents: MAX_DOCUMENTS, selfie: 1 }), c.submit);
 // Tracking: lists and details are scoped by role (students: own; employers: their postings; admins: all).
 router.get('/', authorize('employer', 'admin'), t.list);
 router.get('/:id', authorize('employer', 'admin'), t.get);

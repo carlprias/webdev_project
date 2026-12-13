@@ -45,10 +45,10 @@ export default function OpportunityDetails({ id, basePath }) {
   if (!job) return <PageLoader />;
 
   const deadline = deadlineInfo(job.deadline, job.status);
-  const isStudent = user?.role === 'student';
-  const canResubmit = isStudent && job.status === 'open' && !!job.application?.resubmissionAllowed;
+  const canApplyAsApplicant = user?.role === 'student' || user?.role === 'employer';
+  const canResubmit = canApplyAsApplicant && job.status === 'open' && !!job.application?.resubmissionAllowed;
   const isOwnOrganization = !!job.ownOrganization;
-  const canApply = isStudent && job.status === 'open' && !isOwnOrganization && (!job.application || canResubmit);
+  const canApply = canApplyAsApplicant && job.status === 'open' && !isOwnOrganization && (!job.application || canResubmit);
   const facts = [
     ['Location', job.workLocation],
     ['Employment type', EMPLOYMENT_LABELS[job.employmentType]],
@@ -73,15 +73,15 @@ export default function OpportunityDetails({ id, basePath }) {
             <li className={`badge badge-posting-${job.status}`}>{job.status === 'open' ? 'Open' : 'Closed'}</li>
           </ul>
           <h1>{job.title}</h1>
-          <p className="job-org"><Link to={`${isStudent ? '/student/organizations' : '/organizations'}/${job.organization.id}`}>{job.organization.name}</Link></p>
+          <p className="job-org"><Link to={`${user?.role === 'student' ? '/student/organizations' : '/organizations'}/${job.organization.id}`}>{job.organization.name}</Link></p>
           <p className={deadline.urgent ? 'deadline-urgent' : 'muted'}>{deadline.text}</p>
-          {isStudent && job.saved !== undefined && <SaveButton jobId={job.id} saved={job.saved} title={job.title} />}
+          {user?.role === 'student' && job.saved !== undefined && <SaveButton jobId={job.id} saved={job.saved} title={job.title} />}
         </div>
       </header>
 
       {job.status === 'closed' && <Alert type="info">This posting is closed and is no longer accepting applications.</Alert>}
       {job.application && (
-        <Alert type="success">You applied to this opportunity. Reference <strong>{job.application.reference}</strong>, status: <strong>{job.application.status}</strong>. <Link to={`/student/applications/${job.application.id}`}>View application</Link></Alert>
+        <Alert type="success">You applied to this opportunity. Reference <strong>{job.application.reference}</strong>, status: <strong>{job.application.status}</strong>. {user?.role === 'student' && <Link to={`/student/applications/${job.application.id}`}>View application</Link>}</Alert>
       )}
       {canResubmit && <Alert type="info">An administrator has allowed you to resubmit this application.</Alert>}
       {canApply && (
@@ -90,7 +90,7 @@ export default function OpportunityDetails({ id, basePath }) {
           <Link className="btn btn-primary" to={`/student/opportunities/${job.id}/apply`}>{canResubmit ? 'Resubmit application' : 'Apply now'}</Link>
         </div>
       )}
-      {isStudent && isOwnOrganization && <Alert type="info">You cannot apply to your own organization’s posting.</Alert>}
+      {canApplyAsApplicant && isOwnOrganization && <Alert type="info">You cannot apply to your own organization’s posting.</Alert>}
       {!user && job.status === 'open' && (
         <div className="card cta-inline">
           <p style={{ margin: 0 }}>Sign in or create a student account to apply.</p>
