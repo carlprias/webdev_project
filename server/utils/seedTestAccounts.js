@@ -58,8 +58,8 @@ async function add() {
     }
     await withTransaction(async (c) => {
       const { rows } = await c.query(
-        `INSERT INTO users (first_name,last_name,address,city,contact_number,sex,gender,email,age,password_hash,role,email_verified,account_status)
-         VALUES ($1,$2,'Main Campus','Cagayan de Oro','09170000000','male','prefer_not_to_say',$3,30,$4,$5,TRUE,'active') RETURNING id`,
+        `INSERT INTO users (first_name,last_name,address,city,contact_number,sex,email,age,password_hash,role,email_verified,account_status)
+         VALUES ($1,$2,'Main Campus','Cagayan de Oro','09170000000','male',$3,30,$4,$5,TRUE,'active') RETURNING id`,
         [a.first, a.last, a.email, hash, a.role]
       );
       if (a.role === 'employer') {

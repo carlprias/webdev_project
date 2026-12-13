@@ -40,7 +40,7 @@ import AppRoutes from '../routes/AppRoutes';
 import JobCard from '../components/jobs/JobCard';
 import SaveButton from '../components/jobs/SaveButton';
 
-const person = (role = 'student') => ({ id: 7, firstName: 'Ana', lastName: 'Cruz', middleName: null, email: 'a@x.com', role, address: 'x', city: 'y', contactNumber: '0917', sex: 'female', gender: 'woman', age: 21 });
+const person = (role = 'student') => ({ id: 7, firstName: 'Ana', lastName: 'Cruz', middleName: null, email: 'a@x.com', role, address: 'x', city: 'y', contactNumber: '0917', sex: 'female', age: 21 });
 const iso = (o) => { const d = new Date(); d.setDate(d.getDate() + o); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const card = (o = {}) => ({
   id: 5, title: 'Web Intern', opportunityType: 'internship', employmentType: 'internship', workArrangement: 'hybrid', workLocation: 'Campus', salaryOrAllowance: null,
@@ -391,7 +391,7 @@ describe('navigation, dashboard and public pages', () => {
   it('the privacy page explains what employers can and cannot see', async () => {
     renderAt('/privacy', null);
     expect(await screen.findByRole('heading', { name: 'Privacy and terms of use' })).toBeInTheDocument();
-    expect(screen.getByText(/never receive your age, sex, gender or home address/)).toBeInTheDocument();
+    expect(screen.getByText(/never receive your age, sex or home address/)).toBeInTheDocument();
   });
   it('landing page displays open opportunities without requiring sign-in', async () => {
     jobService.list.mockResolvedValue({

@@ -15,7 +15,7 @@ import AppRoutes from '../routes/AppRoutes';
 import StatusTimeline from '../components/applications/StatusTimeline';
 import { describeEntry, progressPath } from '../utils/applicationStatus';
 
-const person = (role, extra = {}) => ({ id: 7, firstName: 'Ana', lastName: 'Cruz', middleName: null, email: 'a@x.com', role, address: 'x', city: 'y', contactNumber: '0917', sex: 'female', gender: 'woman', age: 21, ...extra });
+const person = (role, extra = {}) => ({ id: 7, firstName: 'Ana', lastName: 'Cruz', middleName: null, email: 'a@x.com', role, address: 'x', city: 'y', contactNumber: '0917', sex: 'female', age: 21, ...extra });
 const renderAt = (path, role) => {
   authService.me.mockResolvedValue({ user: person(role) });
   return render(<MemoryRouter initialEntries={[path]}><AuthProvider><AppRoutes /></AuthProvider></MemoryRouter>);
@@ -210,7 +210,7 @@ describe('employer: applicant review and status change', () => {
     expect(screen.getByText(/DB Basics, Coursera \(2024\)/)).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Download' }).map((l) => l.getAttribute('href'))).toEqual(['/api/applications/11/resume', '/api/applications/11/documents/21']);
     expect(screen.getByText('Application submitted')).toBeInTheDocument();
-    expect(screen.queryByText(/home address|sex|gender/i)).toBeNull();
+    expect(screen.queryByText(/home address|sex/i)).toBeNull();
   });
 
   it('offers every status except the current one', async () => {

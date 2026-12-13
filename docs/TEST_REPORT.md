@@ -34,7 +34,7 @@ phase3 (9), phase4 (19), phase5 (16), phase6 (15), phase7 (21), phase8 (14), pha
 - **Input safety:** malformed ids, SQL-looking input, `%` wildcards, impossible dates, wrong periods, oversize and fake files are rejected cleanly; rejected uploads leave nothing on disk.
 - **Limits:** 200 saved postings, 20 library documents, 8 documents per application (library files included).
 - **Data accuracy:** employer analytics are checked against exact seeded numbers (totals, rates, average decision time, per-posting counts, saves, skills), including that other employers' data and drafts are excluded and the daily series has no gaps.
-- **Privacy:** analytics and organization pages never contain names, emails or phone numbers where they should not; employer CSVs never contain age, sex, gender or address; exports never contain password hashes.
+- **Privacy:** analytics and organization pages never contain names, emails or phone numbers where they should not; employer CSVs never contain age, sex or address; exports never contain password hashes.
 - **CSV safety:** formulas such as `=HYPERLINK(...)` are neutralised; commas and quotes are quoted.
 - **Application integrity:** a library document satisfies a required document, is copied, and the employer can still download it after the student deletes the original.
 - **User interface:** saving with rollback on failure, delete confirmation, form validation, empty and error states, period switching, report date range checks, navigation per role, and role-based route protection.

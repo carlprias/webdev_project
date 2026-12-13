@@ -23,3 +23,7 @@ exports.setStatus = asyncHandler(async (req, res) => {
 exports.setRole = asyncHandler(async (req, res) => {
   res.json({ message: 'Role updated. The user must sign in again.', user: await admin.setRole(req.user, id(req), req.body?.role, req.body?.organizationName, req.ip) });
 });
+exports.remove = asyncHandler(async (req, res) => {
+  await admin.deleteUser(req.user, id(req), req.ip);
+  res.json({ message: 'Account deleted.' });
+});

@@ -22,7 +22,7 @@ import { AuthProvider } from '../contexts/AuthContext';
 import AppRoutes from '../routes/AppRoutes';
 import { BarList, StatusBars, TrendChart, hoursText } from '../components/charts/Charts';
 
-const person = (role) => ({ id: 7, firstName: 'Ada', lastName: 'Min', middleName: null, email: 'a@x.com', role, address: 'x', city: 'y', contactNumber: '0917', sex: 'female', gender: 'woman', age: 30 });
+const person = (role) => ({ id: 7, firstName: 'Ada', lastName: 'Min', middleName: null, email: 'a@x.com', role, address: 'x', city: 'y', contactNumber: '0917', sex: 'female', age: 30 });
 const renderAt = (entry, role) => {
   authService.me.mockResolvedValue({ user: person(role) });
   return render(<MemoryRouter initialEntries={[entry]}><AuthProvider><AppRoutes /></AuthProvider></MemoryRouter>);

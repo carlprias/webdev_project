@@ -4,11 +4,11 @@ import Button from '../common/Button';
 import ConfirmDialog from '../common/ConfirmDialog';
 import TextField from './TextField';
 import SelectField from './SelectField';
-import { SEX_OPTIONS, GENDER_OPTIONS } from '../../utils/options';
+import { SEX_OPTIONS } from '../../utils/options';
 import { validatePersonal } from '../../utils/validation';
 import { parseApiError } from '../../utils/errors';
 
-const BASE = ['firstName', 'middleName', 'lastName', 'age', 'sex', 'gender', 'address', 'city', 'contactNumber'];
+const BASE = ['firstName', 'middleName', 'lastName', 'age', 'sex', 'address', 'city', 'contactNumber'];
 
 /**
  * Personal information form shared by profile, account settings and the admin screens.
@@ -78,7 +78,6 @@ export default function PersonalInfoForm({ initial, extras = [], submit, onSaved
         <TextField label="Middle name" optional value={form.middleName} onChange={update('middleName')} error={errors.middleName} />
         <TextField label="Age" type="number" inputMode="numeric" min="15" max="100" value={form.age} onChange={update('age')} error={errors.age} />
         <SelectField label="Sex" options={SEX_OPTIONS} value={form.sex} onChange={update('sex')} error={errors.sex} />
-        <SelectField label="Gender" options={GENDER_OPTIONS} value={form.gender} onChange={update('gender')} error={errors.gender} />
         <TextField className="span-2" label="Complete address" value={form.address} onChange={update('address')} error={errors.address} />
         <TextField label="City" value={form.city} onChange={update('city')} error={errors.city} />
         <TextField label="Contact number" type="tel" value={form.contactNumber} onChange={update('contactNumber')} error={errors.contactNumber} />

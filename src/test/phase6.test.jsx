@@ -20,7 +20,7 @@ import { AuthProvider } from '../contexts/AuthContext';
 import AppRoutes from '../routes/AppRoutes';
 import { buildApplicationFormData, checkFile, checkSelfieFile, normalizeSelfieFile, missingRequiredDocuments } from '../utils/applications';
 
-const student = { id: 7, firstName: 'Ana', lastName: 'Cruz', middleName: null, email: 'a@x.com', role: 'student', address: 'x', city: 'y', contactNumber: '0917', sex: 'female', gender: 'woman', age: 21 };
+const student = { id: 7, firstName: 'Ana', lastName: 'Cruz', middleName: null, email: 'a@x.com', role: 'student', address: 'x', city: 'y', contactNumber: '0917', sex: 'female', age: 21 };
 const iso = (o) => { const d = new Date(); d.setDate(d.getDate() + o); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const job = (o = {}) => ({
   id: 5, title: 'Web Intern', opportunityType: 'internship', employmentType: 'internship', workArrangement: 'hybrid', workLocation: 'Campus',
@@ -242,6 +242,40 @@ describe('application flow', () => {
     expect(fd.get('resumeSource')).toBe('upload');
     expect(fd.get('resume').name).toBe('mycv.pdf');
     expect(fd.getAll('documentLabels')).toEqual(['Transcript']);
+  });
+
+  it('lets the applicant retake or choose the same photo again', async () => {
+    jobService.get.mockResolvedValue({ job: job({ requiredDocuments: [] }) });
+    const createObjectURL = URL.createObjectURL;
+    const revokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => 'blob:selfie');
+    URL.revokeObjectURL = vi.fn();
+    const view = renderAt('/student/opportunities/5/apply');
+    try {
+      const u = userEvent.setup();
+      await next(u, 'Start application');
+      await next(u);
+      await next(u);
+      await next(u);
+      await u.click(await screen.findByLabelText(/I consent to attaching this photo/));
+
+      const photoInput = screen.getByLabelText(/Upload an existing photo/);
+      const photo = selfie();
+      await u.upload(photoInput, photo);
+      expect(photoInput.value).toBe('');
+      expect(await screen.findByAltText('Preview of the selfie attached to your application')).toBeInTheDocument();
+
+      await u.click(screen.getByRole('button', { name: 'Retake or choose another photo' }));
+      expect(screen.queryByAltText('Preview of the selfie attached to your application')).not.toBeInTheDocument();
+      await u.upload(photoInput, photo);
+      expect(await screen.findByAltText('Preview of the selfie attached to your application')).toBeInTheDocument();
+    } finally {
+      view.unmount();
+      if (createObjectURL) URL.createObjectURL = createObjectURL;
+      else delete URL.createObjectURL;
+      if (revokeObjectURL) URL.revokeObjectURL = revokeObjectURL;
+      else delete URL.revokeObjectURL;
+    }
   });
 
   async function reachReview(u) {

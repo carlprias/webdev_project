@@ -11,6 +11,7 @@ router.get('/users/:id', c.get);
 router.put('/users/:id', c.update);
 router.patch('/users/:id/status', c.setStatus);
 router.patch('/users/:id/role', c.setRole);
+router.delete('/users/:id', c.remove);
 router.get('/employer-applications', employerApplications.list);
 router.patch('/employer-applications/:id', employerApplications.review);
 

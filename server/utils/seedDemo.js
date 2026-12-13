@@ -61,8 +61,8 @@ async function add() {
     const hash = await hashPassword(crypto.randomBytes(32).toString('hex'));
     ids[o.key] = await withTransaction(async (c) => {
       const u = await c.query(
-        `INSERT INTO users (first_name,last_name,address,city,contact_number,sex,gender,email,age,password_hash,role,email_verified,account_status)
-         VALUES ('Demo',$1,$2,'Demo City','09170000000','female','woman',$3,35,$4,'employer',TRUE,'active') RETURNING id`,
+        `INSERT INTO users (first_name,last_name,address,city,contact_number,sex,email,age,password_hash,role,email_verified,account_status)
+         VALUES ('Demo',$1,$2,'Demo City','09170000000','female',$3,35,$4,'employer',TRUE,'active') RETURNING id`,
         [o.name, o.address, email, hash]
       );
       await c.query('INSERT INTO employer_profiles (user_id, organization_name, organization_description, organization_address, contact_person) VALUES ($1,$2,$3,$4,$5)',

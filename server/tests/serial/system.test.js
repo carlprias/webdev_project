@@ -143,7 +143,7 @@ test('settings are validated, and every real change is audited once', async () =
 });
 
 test('closing registration blocks new sign-ups (with a clear message) but not existing users; reopening restores it', async () => {
-  const body = (n) => ({ firstName: 'Zed', lastName: 'Closed', address: '1 Road', city: 'CDO', contactNumber: '09171234567', sex: 'male', gender: 'man', email: email(n), age: 20, password: 'Str0ng!Passw0rd', confirmPassword: 'Str0ng!Passw0rd' });
+  const body = (n) => ({ firstName: 'Zed', lastName: 'Closed', address: '1 Road', city: 'CDO', contactNumber: '09171234567', sex: 'male', email: email(n), age: 20, password: 'Str0ng!Passw0rd', confirmPassword: 'Str0ng!Passw0rd' });
   await setSettings({ registrationEnabled: false });
   assert.equal((await srv.api('/settings/public', { method: 'GET' })).json.registrationEnabled, false);
   const blocked = await srv.api('/auth/register', { body: body('reg1') });

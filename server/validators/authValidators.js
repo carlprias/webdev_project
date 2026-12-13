@@ -32,7 +32,6 @@ function validateRegistration(body = {}, { requireDateOfBirth = false } = {}) {
     city: cleanText(body.city),
     contactNumber: normalizePhone(body.contactNumber),
     sex: typeof body.sex === 'string' ? body.sex.toLowerCase() : '',
-    gender: typeof body.gender === 'string' && body.gender ? body.gender.toLowerCase() : null,
     email: normalizeEmail(body.email),
     age: Number(body.age),
     dateOfBirth: typeof body.dateOfBirth === 'string' ? body.dateOfBirth.trim() : '',

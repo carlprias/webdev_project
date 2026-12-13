@@ -4,6 +4,7 @@ const HttpError = require('../utils/httpError');
 const { hashPassword } = require('../utils/password');
 const { parsePagination, likePattern, pageMeta } = require('../utils/pagination');
 const { logActivity } = require('./activityService');
+const files = require('./fileService');
 
 const ROLES = ['student', 'employer', 'admin'];
 const STATUSES = ['active', 'deactivated', 'suspended'];
@@ -19,7 +20,7 @@ const listShape = (r) => ({
 const detailShape = (r) => ({
   ...listShape(r),
   middleName: r.middle_name, address: r.address, city: r.city, contactNumber: r.contact_number,
-  sex: r.sex, gender: r.gender, age: r.age,
+  sex: r.sex, age: r.age,
   dateOfBirth: r.date_of_birth ? new Date(r.date_of_birth).toISOString().slice(0, 10) : null,
 });
 
@@ -72,9 +73,9 @@ async function createAccount(actor, d, ip) {
   const unusableHash = await hashPassword(crypto.randomBytes(32).toString('hex'));
   const user = await withTransaction(async (client) => {
     const { rows } = await client.query(
-      `INSERT INTO users (first_name,last_name,middle_name,address,city,contact_number,sex,gender,email,date_of_birth,age,password_hash,role,email_verified,account_status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,TRUE,'active') RETURNING *`,
-      [d.firstName, d.lastName, d.middleName, d.address, d.city, d.contactNumber, d.sex, d.gender, d.email, d.dateOfBirth, d.age, unusableHash, d.role]
+      `INSERT INTO users (first_name,last_name,middle_name,address,city,contact_number,sex,email,date_of_birth,age,password_hash,role,email_verified,account_status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,TRUE,'active') RETURNING *`,
+      [d.firstName, d.lastName, d.middleName, d.address, d.city, d.contactNumber, d.sex, d.email, d.dateOfBirth, d.age, unusableHash, d.role]
     );
     if (d.role === 'employer') {
       await client.query('INSERT INTO employer_profiles (user_id, organization_name, contact_person) VALUES ($1,$2,$3)',
@@ -91,12 +92,39 @@ async function createAccount(actor, d, ip) {
 
 async function updateUser(actor, id, d, ip) {
   const { rowCount } = await query(
-    `UPDATE users SET first_name=$2, last_name=$3, middle_name=$4, address=$5, city=$6, contact_number=$7, sex=$8, gender=$9, age=$10, date_of_birth=$11 WHERE id=$1`,
-    [id, d.firstName, d.lastName, d.middleName, d.address, d.city, d.contactNumber, d.sex, d.gender, d.age, d.dateOfBirth]
+    `UPDATE users SET first_name=$2, last_name=$3, middle_name=$4, address=$5, city=$6, contact_number=$7, sex=$8, age=$9, date_of_birth=$10 WHERE id=$1`,
+    [id, d.firstName, d.lastName, d.middleName, d.address, d.city, d.contactNumber, d.sex, d.age, d.dateOfBirth]
   );
   if (!rowCount) throw new HttpError(404, 'User not found.', 'NOT_FOUND');
   await logActivity({ userId: actor.id, action: 'USER_UPDATED', description: `Edited information of user #${id}.`, ip });
   return getUser(id);
+}
+
+async function deleteUser(actor, id, ip) {
+  forbidSelf(actor, id, 'delete');
+  const filePaths = await withTransaction(async (client) => {
+    const user = (await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [id])).rows[0];
+    if (!user) throw new HttpError(404, 'User not found.', 'NOT_FOUND');
+    const postingCount = Number((await client.query('SELECT COUNT(*) FROM job_postings WHERE employer_id = $1', [id])).rows[0].count);
+    if (postingCount) throw new HttpError(409, 'This account still owns job postings. Remove or reassign them before deleting it.', 'HAS_POSTINGS');
+
+    const { rows } = await client.query(
+      `SELECT stored_path FROM (
+         SELECT resume_path AS stored_path FROM student_profiles WHERE user_id = $1
+         UNION ALL SELECT profile_photo FROM student_profiles WHERE user_id = $1
+         UNION ALL SELECT organization_logo FROM employer_profiles WHERE user_id = $1
+         UNION ALL SELECT organization_logo FROM employer_applications WHERE user_id = $1
+         UNION ALL SELECT resume_path FROM applications WHERE student_id = $1
+         UNION ALL SELECT d.document_path FROM application_documents d JOIN applications a ON a.id = d.application_id WHERE a.student_id = $1
+         UNION ALL SELECT document_path FROM student_documents WHERE student_id = $1
+       ) stored_files WHERE stored_path IS NOT NULL`,
+      [id]
+    );
+    await client.query('DELETE FROM users WHERE id = $1', [id]);
+    await logActivity({ userId: actor.id, action: 'ACCOUNT_DELETED', description: `Deleted user #${id}.`, ip }, client);
+    return rows.map((row) => row.stored_path);
+  });
+  await Promise.all(filePaths.map((filePath) => files.deleteStored(filePath)));
 }
 
 const forbidSelf = (actor, id, what) => {
@@ -144,4 +172,4 @@ async function setRole(actor, id, role, organizationName, ip) {
   return getUser(id);
 }
 
-module.exports = { listUsers, getUser, createAccount, updateUser, setStatus, setRole };
+module.exports = { listUsers, getUser, createAccount, updateUser, setStatus, setRole, deleteUser };

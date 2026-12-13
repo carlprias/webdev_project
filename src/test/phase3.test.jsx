@@ -14,7 +14,7 @@ vi.mock('../services/profileService', async (orig) => {
   };
 });
 vi.mock('../services/adminService', () => ({
-  adminService: { listUsers: vi.fn(), getUser: vi.fn(), createUser: vi.fn(), updateUser: vi.fn(), setStatus: vi.fn(), setRole: vi.fn() },
+  adminService: { listUsers: vi.fn(), getUser: vi.fn(), createUser: vi.fn(), updateUser: vi.fn(), setStatus: vi.fn(), setRole: vi.fn(), deleteUser: vi.fn() },
 }));
 vi.mock('../services/philippineLocationService', () => ({
   listProvinces: vi.fn().mockResolvedValue([{ code: 'P1', name: 'Test Province', parentType: 'province' }]),
@@ -31,7 +31,7 @@ import { calculateAge } from '../utils/validation';
 
 const mkUser = (role, id = 7) => ({
   id, firstName: 'Ana', lastName: 'Cruz', middleName: null, email: 'ana@example.com', role,
-  address: '1 Main', city: 'CDO', contactNumber: '09171234567', sex: 'female', gender: 'woman', age: 21,
+  address: '1 Main', city: 'CDO', contactNumber: '09171234567', sex: 'female', age: 21,
 });
 const renderAt = (path, role, id) => {
   authService.me.mockResolvedValue({ user: mkUser(role, id) });
@@ -132,7 +132,7 @@ describe('admin user management', () => {
     { id: 7, firstName: 'Ana', lastName: 'Cruz', email: 'ana@example.com', role: 'admin', accountStatus: 'active', organizationName: null, createdAt: '2026-01-01T00:00:00Z' },
     { id: 8, firstName: 'Ben', lastName: 'Lim', email: 'ben@example.com', role: 'student', accountStatus: 'active', organizationName: null, createdAt: '2026-01-02T00:00:00Z' },
   ];
-  const detail = (r) => ({ ...r, middleName: null, address: '2 Side St', city: 'CDO', contactNumber: '09170000000', sex: 'male', gender: 'man', age: 22, lastLoginAt: null });
+  const detail = (r) => ({ ...r, middleName: null, address: '2 Side St', city: 'CDO', contactNumber: '09170000000', sex: 'male', age: 22, lastLoginAt: null });
 
   beforeEach(() => {
     adminService.listUsers.mockResolvedValue({ users: rows, pagination: { page: 1, limit: 10, total: 2, totalPages: 1 } });
@@ -158,6 +158,21 @@ describe('admin user management', () => {
     const dialogs = await screen.findAllByRole('dialog');
     await u.click(within(dialogs.at(-1)).getByRole('button', { name: 'Suspend' }));
     await waitFor(() => expect(adminService.setStatus).toHaveBeenCalledWith(8, 'suspended'));
+  });
+
+  it('deletes another account only after confirmation', async () => {
+    adminService.deleteUser.mockResolvedValue({ message: 'Account deleted.' });
+    renderAt('/admin/users', 'admin', 7);
+    const u = userEvent.setup();
+    const row = (await within(await screen.findByRole('table')).findByText('Ben Lim')).closest('tr');
+    await u.click(within(row).getByRole('button', { name: 'Manage' }));
+    const detailDialog = await screen.findByRole('dialog');
+    await u.click(within(detailDialog).getByRole('button', { name: 'Delete account' }));
+    const dialogs = await screen.findAllByRole('dialog');
+    expect(within(dialogs.at(-1)).getByText(/This cannot be undone/)).toBeInTheDocument();
+    await u.click(within(dialogs.at(-1)).getByRole('button', { name: 'Delete account' }));
+    await waitFor(() => expect(adminService.deleteUser).toHaveBeenCalledWith(8));
+    expect(await screen.findByText('Account deleted.')).toBeInTheDocument();
   });
 
   it('locks status and role controls on the admin\'s own account', async () => {
@@ -189,7 +204,7 @@ describe('admin user management', () => {
     expect(adminService.createUser).not.toHaveBeenCalled();
   });
 
-  it('calculates age from birth date and submits dropdown address fields without gender', async () => {
+  it('calculates age from birth date and submits dropdown address fields without gender data', async () => {
     adminService.createUser.mockResolvedValue({ message: 'ok', user: detail(rows[1]) });
     renderAt('/admin/employers', 'admin', 7);
     const u = userEvent.setup();

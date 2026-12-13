@@ -136,7 +136,7 @@ const ymd = (v, name) => {
   return v;
 };
 
-/** Employers export applicants to their own postings: recruitment details only (no age, sex, gender or address). */
+/** Employers export applicants to their own postings: recruitment details only (no age, sex or address). */
 async function employerApplicantsExport(employerId, q = {}) {
   const where = ['j.employer_id = $1'];
   const params = [employerId];

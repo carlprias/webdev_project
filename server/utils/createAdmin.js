@@ -48,8 +48,8 @@ const ask = (q, { hidden = false } = {}) => new Promise((resolve) => {
     const hash = await hashPassword(password);
     await withTransaction(async (client) => {
       const { rows } = await client.query(
-        `INSERT INTO users (first_name, last_name, address, city, contact_number, sex, gender, email, age, password_hash, role, email_verified, account_status)
-         VALUES ($1,$2,$3,$4,$5,'male','prefer_not_to_say',$6,30,$7,$8,TRUE,'active') RETURNING id`,
+        `INSERT INTO users (first_name, last_name, address, city, contact_number, sex, email, age, password_hash, role, email_verified, account_status)
+         VALUES ($1,$2,$3,$4,$5,'male',$6,30,$7,$8,TRUE,'active') RETURNING id`,
         [firstName, lastName, address, city, contactNumber.replace(/[\s\-().]/g, ''), email, hash, roleArg]
       );
       if (roleArg === 'employer') {

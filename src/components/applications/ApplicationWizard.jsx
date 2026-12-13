@@ -169,8 +169,16 @@ export default function ApplicationWizard({ job, user, hasProfileResume, basePat
       event.target.value = '';
       return;
     }
+    stopCamera();
     setSelfie(normalizeSelfieFile(file));
     setErrors((current) => ({ ...current, selfie: undefined }));
+    event.target.value = '';
+  };
+
+  const clearSelfie = () => {
+    setSelfie(null);
+    setErrors((current) => ({ ...current, selfie: undefined }));
+    setCameraError('');
   };
 
   const go = (target) => {
@@ -376,12 +384,12 @@ export default function ApplicationWizard({ job, user, hasProfileResume, basePat
               <Button variant="secondary" disabled={!selfieConsent || cameraActive} onClick={openCamera}>Use camera</Button>
               <label className={`btn btn-secondary${!selfieConsent ? ' disabled' : ''}`}>
                 Upload an existing photo
-                <input className="sr-only" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" disabled={!selfieConsent} onChange={chooseSelfie} />
+                <input className="sr-only" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" disabled={!selfieConsent} onClick={(event) => { event.currentTarget.value = ''; }} onChange={chooseSelfie} />
               </label>
             </div>
             {cameraError && <Alert type="info">{cameraError}</Alert>}
             {cameraActive && <div className="selfie-camera"><video ref={videoRef} autoPlay playsInline muted onLoadedMetadata={() => setCameraReady(true)} aria-label="Camera preview" /><div className="selfie-actions"><Button disabled={!cameraReady} onClick={captureSelfie}>Take photo</Button><Button variant="ghost" onClick={stopCamera}>Cancel</Button></div></div>}
-            {selfiePreview && <div className="selfie-preview"><img src={selfiePreview} alt="Preview of the selfie attached to your application" /><div><strong>{selfie.name}</strong><Button variant="ghost" small onClick={() => setSelfie(null)}>Retake or replace</Button></div></div>}
+            {selfie && selfiePreview && <div className="selfie-preview"><img src={selfiePreview} alt="Preview of the selfie attached to your application" /><div><strong>{selfie.name}</strong><Button variant="ghost" small onClick={clearSelfie}>Retake or choose another photo</Button></div></div>}
             {errors.selfie && <p className="field-error" role="alert">{errors.selfie}</p>}
           </div>
         )}

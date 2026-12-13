@@ -146,7 +146,7 @@ async function getApplication(user, id) {
     history,
   };
   if (canSeeApplicant(user)) {
-    // Only recruitment-relevant profile details are shared with employers: no age, sex, gender or home address.
+    // Only recruitment-relevant profile details are shared with employers: no age, sex or home address.
     const p = (await query('SELECT educational_background, skills, work_experience, certifications FROM student_profiles WHERE user_id = $1', [r.student_id])).rows[0];
     detail.applicantProfile = p
       ? { educationalBackground: p.educational_background, skills: p.skills, workExperience: p.work_experience, certifications: p.certifications }

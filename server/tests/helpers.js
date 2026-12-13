@@ -46,8 +46,8 @@ async function startServer(port, extraEnv = {}) {
 async function seedUser(email, role, extra = {}) {
   const hash = await hashPassword(PASSWORD);
   const { rows } = await query(
-    `INSERT INTO users (first_name,last_name,address,city,contact_number,sex,gender,email,age,password_hash,role,email_verified,account_status)
-     VALUES ($1,$2,'1 Test St','Testville','09171234567','female','woman',$3,25,$4,$5,TRUE,'active') RETURNING id`,
+    `INSERT INTO users (first_name,last_name,address,city,contact_number,sex,email,age,password_hash,role,email_verified,account_status)
+     VALUES ($1,$2,'1 Test St','Testville','09171234567','female',$3,25,$4,$5,TRUE,'active') RETURNING id`,
     [extra.first || 'Test', extra.last || role, email, hash, role]
   );
   const id = rows[0].id;

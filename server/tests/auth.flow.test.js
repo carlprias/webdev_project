@@ -45,8 +45,8 @@ before(async () => {
   const hash = await hashPassword(PASSWORD);
   for (const [email, role] of [[adminEmail, 'admin'], [employerEmail, 'employer']]) {
     await query(
-      `INSERT INTO users (first_name,last_name,address,city,contact_number,sex,gender,email,age,password_hash,role,email_verified,account_status)
-       VALUES ('Test','${role}','addr','city','09171234567','male','man',$1,30,$2,$3,TRUE,'active')`,
+      `INSERT INTO users (first_name,last_name,address,city,contact_number,sex,email,age,password_hash,role,email_verified,account_status)
+       VALUES ('Test','${role}','addr','city','09171234567','male',$1,30,$2,$3,TRUE,'active')`,
       [email, hash, role]
     );
   }
@@ -69,8 +69,8 @@ test('registration activates the student account immediately', async () => {
   assert.equal(reg.status, 201);
   const row = (await query('SELECT role, email_verified, account_status FROM users WHERE email=$1', [studentEmail])).rows[0];
   assert.deepEqual(row, { role: 'student', email_verified: true, account_status: 'active' });
-  const profile = (await query('SELECT address, city, gender FROM users WHERE email=$1', [studentEmail])).rows[0];
-  assert.deepEqual(profile, { address: 'Barangay 1, Misamis Oriental', city: 'Cagayan de Oro', gender: null });
+  const profile = (await query('SELECT address, city FROM users WHERE email=$1', [studentEmail])).rows[0];
+  assert.deepEqual(profile, { address: 'Barangay 1, Misamis Oriental', city: 'Cagayan de Oro' });
 
   const dup = await api('/auth/register', { body: regBody(studentEmail) });
   assert.equal(dup.status, 409);

@@ -6,9 +6,9 @@ const { toPublicUser } = require('./authService');
 
 async function updatePersonalInfo(userId, d, ip) {
   const { rows } = await query(
-    `UPDATE users SET first_name=$2, last_name=$3, middle_name=$4, address=$5, city=$6, contact_number=$7, sex=$8, gender=$9, age=$10
+    `UPDATE users SET first_name=$2, last_name=$3, middle_name=$4, address=$5, city=$6, contact_number=$7, sex=$8, age=$9
       WHERE id = $1 RETURNING *`,
-    [userId, d.firstName, d.lastName, d.middleName, d.address, d.city, d.contactNumber, d.sex, d.gender, d.age]
+    [userId, d.firstName, d.lastName, d.middleName, d.address, d.city, d.contactNumber, d.sex, d.age]
   );
   await logActivity({ userId, action: 'ACCOUNT_UPDATED', description: 'Personal information updated.', ip });
   return toPublicUser(rows[0]);

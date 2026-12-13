@@ -9,7 +9,7 @@ const { startServer, seedUser, PASSWORD, pdfBlob, pngBlob, formWith, query } = r
 
 const stamp = Date.now();
 const e = (n) => `p3${n}${stamp}@test.example`;
-const emails = { s1: e('s1'), s2: e('s2'), emp: e('emp'), adm: e('adm'), adm2: e('adm2') };
+const emails = { s1: e('s1'), s2: e('s2'), emp: e('emp'), adm: e('adm'), adm2: e('adm2'), del: e('del') };
 let srv; let ids = {}; let jar = {};
 
 before(async () => {
@@ -19,6 +19,7 @@ before(async () => {
   ids.emp = await seedUser(emails.emp, 'employer', { org: 'Acme Campus Office' });
   ids.adm = await seedUser(emails.adm, 'admin');
   ids.adm2 = await seedUser(emails.adm2, 'admin');
+  ids.del = await seedUser(emails.del, 'student');
   for (const k of ['s1', 's2', 'emp', 'adm']) jar[k] = await srv.loginAs(emails[k]);
 });
 
@@ -136,7 +137,7 @@ test('employer organization profile and logo', async () => {
 });
 
 test('account settings: personal info update and password change revokes other sessions only', async () => {
-  const upd = await srv.api('/account/profile', { method: 'PUT', cookies: jar.s2, body: { firstName: 'Bea', lastName: 'Beta', middleName: '', address: '9 New Rd', city: 'CDO', contactNumber: '+639171112222', sex: 'female', gender: 'woman', age: 22, email: 'hacker@x.example', role: 'admin' } });
+  const upd = await srv.api('/account/profile', { method: 'PUT', cookies: jar.s2, body: { firstName: 'Bea', lastName: 'Beta', middleName: '', address: '9 New Rd', city: 'CDO', contactNumber: '+639171112222', sex: 'female', age: 22, email: 'hacker@x.example', role: 'admin' } });
   assert.equal(upd.status, 200);
   assert.equal(upd.json.user.firstName, 'Bea');
   assert.equal(upd.json.user.email, emails.s2, 'email cannot be changed here');
@@ -195,12 +196,11 @@ test('admin: create employer account without a password, duplicates refused, inp
   assert.equal(ok.json.user.role, 'employer');
   assert.equal(ok.json.user.age, 33);
   assert.equal(ok.json.user.organizationName, 'Library Office');
-  const createdProfile = (await query('SELECT address, city, date_of_birth, age, gender FROM users WHERE email = $1', [e('newemp')])).rows[0];
+  const createdProfile = (await query('SELECT address, city, date_of_birth, age FROM users WHERE email = $1', [e('newemp')])).rows[0];
   assert.equal(createdProfile.address, 'Barangay 3, Misamis Oriental');
   assert.equal(createdProfile.city, 'CDO');
   assert.equal(String(createdProfile.date_of_birth).slice(0, 10), body.dateOfBirth);
   assert.equal(createdProfile.age, 33);
-  assert.equal(createdProfile.gender, null);
   assert.equal((await srv.api('/admin/users', { cookies: jar.adm, body })).status, 409);
   const student = await srv.api('/admin/users', { cookies: jar.adm, body: { ...body, email: e('newstudent'), role: 'student', organizationName: '' } });
   assert.equal(student.status, 201);
@@ -219,7 +219,7 @@ test('admin: edit user, deactivate revokes sessions and blocks login, reactivate
   const dateOfBirth = `${new Date().getFullYear() - 26}-01-01`;
   const edit = await srv.api(`/admin/users/${ids.s1}`, { method: 'PUT', cookies: jar.adm, body: {
     firstName: 'Alicia', middleName: 'M', lastName: 'Alpha', province: 'Test Province', city: 'Testville',
-    barangay: 'Test Barangay', contactNumber: '09171234567', sex: 'female', gender: 'woman', dateOfBirth,
+    barangay: 'Test Barangay', contactNumber: '09171234567', sex: 'female', dateOfBirth,
   } });
   assert.equal(edit.status, 200); assert.equal(edit.json.user.firstName, 'Alicia');
   assert.equal(edit.json.user.dateOfBirth, dateOfBirth);
@@ -246,6 +246,7 @@ test('admin: role assignment rules, self-protection, and employer-with-postings 
   const self = await srv.api(`/admin/users/${ids.adm}/role`, { method: 'PATCH', cookies: jar.adm, body: { role: 'student' } });
   assert.equal(self.status, 403);
   assert.equal((await srv.api(`/admin/users/${ids.adm}/status`, { method: 'PATCH', cookies: jar.adm, body: { status: 'deactivated' } })).status, 403);
+  assert.equal((await srv.api(`/admin/users/${ids.adm}`, { method: 'DELETE', cookies: jar.adm })).status, 403);
 
   const noOrg = await srv.api(`/admin/users/${ids.s2}/role`, { method: 'PATCH', cookies: jar.adm, body: { role: 'employer' } });
   assert.equal(noOrg.status, 400);
@@ -259,7 +260,24 @@ test('admin: role assignment rules, self-protection, and employer-with-postings 
   await query(`INSERT INTO job_postings (employer_id,title,opportunity_type,description,employment_type,work_location,deadline) VALUES ($1,'Test','job','d','full_time','CDO', CURRENT_DATE + 5)`, [ids.s2]);
   const blocked = await srv.api(`/admin/users/${ids.s2}/role`, { method: 'PATCH', cookies: jar.adm, body: { role: 'student' } });
   assert.equal(blocked.status, 409); assert.equal(blocked.json.code, 'HAS_POSTINGS');
+  const blockedDelete = await srv.api(`/admin/users/${ids.s2}`, { method: 'DELETE', cookies: jar.adm });
+  assert.equal(blockedDelete.status, 409); assert.equal(blockedDelete.json.code, 'HAS_POSTINGS');
 
+});
+
+test('admin: deletes an account and removes its uploaded files', async () => {
+  const deleteJar = await srv.loginAs(emails.del);
+  const uploaded = await srv.api('/students/resume', { cookies: deleteJar, form: formWith(pdfBlob(), 'delete-me.pdf') });
+  assert.equal(uploaded.status, 201);
+  const filePath = (await query('SELECT resume_path FROM student_profiles WHERE user_id = $1', [ids.del])).rows[0].resume_path;
+  assert.equal(fs.existsSync(path.join(config.uploadDir, filePath)), true);
+
+  const deleted = await srv.api(`/admin/users/${ids.del}`, { method: 'DELETE', cookies: jar.adm });
+  assert.equal(deleted.status, 200);
+  assert.equal(deleted.json.message, 'Account deleted.');
+  assert.equal((await query('SELECT id FROM users WHERE id = $1', [ids.del])).rowCount, 0);
+  assert.equal(fs.existsSync(path.join(config.uploadDir, filePath)), false);
+  assert.equal((await query(`SELECT 1 FROM activity_logs WHERE user_id = $1 AND action = 'ACCOUNT_DELETED'`, [ids.adm])).rowCount, 1);
 });
 
 test('audit log captured profile, upload and administrative actions', async () => {

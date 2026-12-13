@@ -10,12 +10,13 @@ import { adminService } from '../../services/adminService';
 import { parseApiError } from '../../utils/errors';
 import { ROLE_LABELS } from '../../utils/roles';
 
-export default function UserDetailModal({ userId, currentUserId, onClose, onChanged }) {
+export default function UserDetailModal({ userId, currentUserId, onClose, onChanged, onDeleted }) {
   const [user, setUser] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [message, setMessage] = useState({ type: '', text: '' });
   const [busy, setBusy] = useState('');
   const [pendingStatus, setPendingStatus] = useState('');
+  const [pendingDelete, setPendingDelete] = useState(false);
 
   const apply = (res) => { setUser(res.user); onChanged(); };
 
@@ -45,6 +46,20 @@ export default function UserDetailModal({ userId, currentUserId, onClose, onChan
     await run(pendingStatus, () => adminService.setStatus(user.id, pendingStatus), `Account ${pendingStatus === 'active' ? 'activated' : pendingStatus === 'deactivated' ? 'deactivated' : 'suspended'}.`);
     setPendingStatus('');
   };
+  const deleteAction = async () => {
+    if (!user) return;
+    setBusy('delete');
+    setMessage({ type: '', text: '' });
+    try {
+      await adminService.deleteUser(user.id);
+      onDeleted?.();
+    } catch (err) {
+      setMessage({ type: 'error', text: parseApiError(err).message });
+      setPendingDelete(false);
+    } finally {
+      setBusy('');
+    }
+  };
 
   return (
     <>
@@ -66,13 +81,14 @@ export default function UserDetailModal({ userId, currentUserId, onClose, onChan
 
           <section className="modal-section">
             <h3>Account controls</h3>
-            {isSelf && <Alert type="info">This is your own account. You cannot change its status or role.</Alert>}
+            {isSelf && <Alert type="info">This is your own account. You cannot change its status or role, or delete it.</Alert>}
             <div className="control-row">
               <Button variant="secondary" small loading={busy === 'active'} disabled={isSelf || busy || user.accountStatus === 'active'} onClick={() => setPendingStatus('active')}>Activate</Button>
               <Button variant="secondary" small loading={busy === 'deactivated'} disabled={isSelf || busy || user.accountStatus === 'deactivated'} onClick={() => setPendingStatus('deactivated')}>Deactivate</Button>
               <Button variant="danger" small loading={busy === 'suspended'} disabled={isSelf || busy || user.accountStatus === 'suspended'} onClick={() => setPendingStatus('suspended')}>Suspend</Button>
+              <Button variant="danger" small disabled={isSelf || busy} onClick={() => setPendingDelete(true)}>Delete account</Button>
             </div>
-            <p className="field-hint">Changing an account status signs that user out everywhere.</p>
+            <p className="field-hint">Status changes are confirmed before they take effect. Accounts that own postings cannot be deleted.</p>
           </section>
 
           <section className="modal-section">
@@ -96,7 +112,21 @@ export default function UserDetailModal({ userId, currentUserId, onClose, onChan
           onCancel={() => setPendingStatus('')}
           onConfirm={statusAction}
         >
-          <p>{pendingStatus === 'active' ? 'Activate' : pendingStatus === 'deactivated' ? 'Deactivate' : 'Suspend'} <strong>{user?.firstName} {user?.lastName}</strong>? This will sign the user out everywhere.</p>
+          <p>{pendingStatus === 'active'
+            ? <>Activate <strong>{user?.firstName} {user?.lastName}</strong> and restore account access?</>
+            : <>{pendingStatus === 'deactivated' ? 'Deactivate' : 'Suspend'} <strong>{user?.firstName} {user?.lastName}</strong>? This will sign the user out everywhere.</>}</p>
+        </ConfirmDialog>
+      )}
+      {pendingDelete && (
+        <ConfirmDialog
+          title="Delete account"
+          confirmLabel="Delete account"
+          danger
+          busy={busy === 'delete'}
+          onCancel={() => setPendingDelete(false)}
+          onConfirm={deleteAction}
+        >
+          <p>Delete <strong>{user?.firstName} {user?.lastName}</strong> permanently? Their profile, applications, and uploaded files will be removed. This cannot be undone.</p>
         </ConfirmDialog>
       )}
     </>

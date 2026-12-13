@@ -17,7 +17,7 @@ import { postingService } from '../services/postingService';
 import { AuthProvider } from '../contexts/AuthContext';
 import AppRoutes from '../routes/AppRoutes';
 
-const employer = { id: 3, firstName: 'Eva', lastName: 'Reyes', middleName: null, email: 'e@x.com', role: 'employer', address: 'x', city: 'y', contactNumber: '0917', sex: 'female', gender: 'woman', age: 35 };
+const employer = { id: 3, firstName: 'Eva', lastName: 'Reyes', middleName: null, email: 'e@x.com', role: 'employer', address: 'x', city: 'y', contactNumber: '0917', sex: 'female', age: 35 };
 const renderAt = (path) => {
   authService.me.mockResolvedValue({ user: employer });
   return render(<MemoryRouter initialEntries={[path]}><AuthProvider><AppRoutes /></AuthProvider></MemoryRouter>);

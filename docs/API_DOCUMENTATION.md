@@ -30,7 +30,7 @@ Notable error codes: `VALIDATION_ERROR`, `INVALID_CREDENTIALS`, `EMAIL_EXISTS`, 
 
 | Method | Path | Purpose |
 |---|---|---|
-| PUT | `/account/profile` | Update own name, age, sex, gender, address, city, contact number. Email and role are never changed here. |
+| PUT | `/account/profile` | Update own name, age, sex, address, city, contact number. Email and role are never changed here. |
 | PUT | `/account/password` | `{ currentPassword, newPassword, confirmPassword }`. Signs out all other sessions and emails a notice. |
 
 ## Student profile (role: student)
@@ -70,6 +70,7 @@ Files are sent with `X-Content-Type-Options: nosniff` and `Cache-Control: privat
 | PUT | `/admin/users/:id` | Edit personal information (not email or role). |
 | PATCH | `/admin/users/:id/status` | `{ status: active | deactivated | suspended }`. Non-active statuses revoke the user's sessions. |
 | PATCH | `/admin/users/:id/role` | `{ role, organizationName? }`. Revokes sessions. Blocked for an employer who still owns postings. |
+| DELETE | `/admin/users/:id` | Permanently delete an account and its uploaded files. The acting admin cannot delete their own account; accounts that own job postings must have them removed or reassigned first. |
 
 An administrator cannot change their own status or role. Every action is written to the activity log. Responses never contain password hashes or OTPs.
 
@@ -191,7 +192,7 @@ Files: PDF, DOC, DOCX, JPG or PNG, up to 5 MB each. The server checks the type, 
 
 **List and detail fields:** reference number, job title and organization, date applied (`appliedAt`), current `status`, `lastStatusUpdate` (the latest history entry), `documentCount`. Employers and admins also receive `applicant` (`name`, `email`, `contactNumber`).
 
-**Privacy.** Employers receive the applicant's name, email, contact number, education, skills, work experience and certifications. They never receive age, sex, gender or home address. Students are shown who acted on a history entry as themselves ("You"), the organization, or "Administrator", never a person's name or email.
+**Privacy.** Employers receive the applicant's name, email, contact number, education, skills, work experience and certifications. They never receive age, sex or home address. Students are shown who acted on a history entry as themselves ("You"), the organization, or "Administrator", never a person's name or email.
 
 **Status changes**
 - Only the employer who owns the posting can change a status. Students cannot, other employers get `404`, and administrators can monitor but not decide, so reviewing applicants stays the employer's responsibility.
@@ -294,7 +295,7 @@ Periods are 7, 30, 90 or 365 days (`days`, default 30); anything else is `400`. 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/employer/analytics` | `totals` (applications in the period, by status, `decided`, `shortlistRate`, `acceptanceRate`), `averageDecisionHours` (submission to the employer's first decision; `null` when there is none), `applicationsPerDay`, `postings` (all-time per posting: applicants, status counts, `acceptanceRate`, `saves`, and `status` of `open`, `closed` or `removed`; drafts excluded) and `topApplicantSkills` (counts of distinct applicants per skill, case-insensitive, never names). |
-| GET | `/employer/reports/applicants.csv` | CSV of applicants to the employer's postings: reference, name, email, contact number, posting, applied, status, last updated. Never includes age, sex, gender or address. Query: `status`, `jobId`, `from`, `to` (YYYY-MM-DD). |
+| GET | `/employer/reports/applicants.csv` | CSV of applicants to the employer's postings: reference, name, email, contact number, posting, applied, status, last updated. Never includes age, sex or address. Query: `status`, `jobId`, `from`, `to` (YYYY-MM-DD). |
 
 ### Administrator (role: admin)
 

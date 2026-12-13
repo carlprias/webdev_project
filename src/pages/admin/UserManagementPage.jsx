@@ -109,7 +109,13 @@ export default function UserManagementPage({ title, description, fixedRole = '' 
         </div>
       )}
 
-      {selected && <UserDetailModal userId={selected} currentUserId={me.id} onClose={() => setSelected(null)} onChanged={load} />}
+      {selected && <UserDetailModal
+        userId={selected}
+        currentUserId={me.id}
+        onClose={() => setSelected(null)}
+        onChanged={load}
+        onDeleted={() => { setSelected(null); setNotice('Account deleted.'); load(); }}
+      />}
       {creating && (
         <CreateAccountModal
           defaultRole={fixedRole || 'employer'} lockRole={fixedRole === 'employer'}

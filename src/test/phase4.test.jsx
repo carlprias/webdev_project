@@ -11,7 +11,7 @@ import { AuthProvider } from '../contexts/AuthContext';
 import AppRoutes from '../routes/AppRoutes';
 import { daysUntil, deadlineInfo, formatDate, postedAgo } from '../utils/format';
 
-const student = { id: 7, firstName: 'Ana', lastName: 'Cruz', middleName: null, email: 'a@x.com', role: 'student', address: 'x', city: 'y', contactNumber: '0917', sex: 'female', gender: 'woman', age: 21 };
+const student = { id: 7, firstName: 'Ana', lastName: 'Cruz', middleName: null, email: 'a@x.com', role: 'student', address: 'x', city: 'y', contactNumber: '0917', sex: 'female', age: 21 };
 const renderAt = (path, user = null) => {
   if (user) authService.me.mockResolvedValue({ user }); else authService.me.mockRejectedValue({ response: { status: 401, data: { code: 'UNAUTHENTICATED' } } });
   return render(<MemoryRouter initialEntries={[path]}><AuthProvider><AppRoutes /></AuthProvider></MemoryRouter>);

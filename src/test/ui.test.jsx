@@ -35,7 +35,7 @@ import { useState } from 'react';
 
 const user = (role) => ({
   id: 7, firstName: 'Ana', lastName: 'Cruz', middleName: null, email: 'ana@example.com', role,
-  address: '1 Main', city: 'CDO', contactNumber: '0917', sex: 'female', gender: 'woman', age: 21,
+  address: '1 Main', city: 'CDO', contactNumber: '0917', sex: 'female', age: 21,
 });
 
 const renderApp = (path = '/login') =>
@@ -105,15 +105,15 @@ describe('registration', () => {
     renderApp('/register');
     const u = userEvent.setup();
     await screen.findByLabelText('First name');
-    for (const label of ['First name', 'Last name', 'Age', 'Sex', 'Gender', 'Complete address', 'City', 'Contact number', 'Email address', 'Password', 'Confirm password']) {
+    for (const label of ['First name', 'Last name', 'Date of birth', 'Sex', 'Province', 'City/Municipality', 'Barangay', 'Contact number', 'Email address', 'Password', 'Confirm password']) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
-    expect(screen.getByLabelText(/Middle name/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Middle initial/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Gender')).toBeNull();
     expect(screen.queryByLabelText(/role/i)).toBeNull();
     await u.click(screen.getByRole('button', { name: 'Create account' }));
     expect(await screen.findByText('First name is required.')).toBeInTheDocument();
     expect(screen.getByText('Select your sex.')).toBeInTheDocument();
-    expect(screen.getByText('Select your gender.')).toBeInTheDocument();
     expect(authService.register).not.toHaveBeenCalled();
 
     await u.type(screen.getByLabelText('Password'), 'weak');
@@ -133,7 +133,7 @@ describe('route guards', () => {
   it('keeps a student out of admin and employer pages and returns them to their own dashboard', async () => {
     authService.me.mockResolvedValue({ user: user('student') });
     renderApp('/admin/users');
-    expect(await screen.findByRole('heading', { name: /Welcome, Ana/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Browse opportunities' })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Main' });
     expect(within(nav).getByText('My profile')).toBeInTheDocument();
     expect(within(nav).queryByText('Users')).toBeNull();
@@ -151,7 +151,7 @@ describe('route guards', () => {
   it('redirects a signed-in user away from the login page', async () => {
     authService.me.mockResolvedValue({ user: user('student') });
     renderApp('/login');
-    expect(await screen.findByRole('heading', { name: /Welcome, Ana/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Browse opportunities' })).toBeInTheDocument();
   });
 });
 

@@ -139,7 +139,7 @@ export default function AdminUserInfoForm({ initial, submit, onSaved }) {
     setErrors({});
     setBusy(true);
     try {
-      const result = await submit({ ...form, gender: initial.gender || '' });
+      const result = await submit(form);
       setSuccess(result.message || 'Information saved.');
       onSaved?.(result);
     } catch (error) {

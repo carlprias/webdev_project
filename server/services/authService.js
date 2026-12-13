@@ -23,7 +23,6 @@ const toPublicUser = (u) => ({
   city: u.city,
   contactNumber: u.contact_number,
   sex: u.sex,
-  gender: u.gender,
   age: u.age,
   accountStatus: u.account_status,
   createdAt: u.created_at,
@@ -49,9 +48,9 @@ async function register(data, ip) {
     user = await withTransaction(async (client) => {
       // Public registration always creates a student; role is never read from the request.
       const { rows } = await client.query(
-        `INSERT INTO users (first_name, last_name, middle_name, address, city, contact_number, sex, gender, email, age, date_of_birth, password_hash, role, email_verified, account_status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'student',TRUE,'active') RETURNING *`,
-        [data.firstName, data.lastName, data.middleName, data.address, data.city, data.contactNumber, data.sex, data.gender, data.email, data.age, data.dateOfBirth, passwordHash]
+        `INSERT INTO users (first_name, last_name, middle_name, address, city, contact_number, sex, email, age, date_of_birth, password_hash, role, email_verified, account_status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'student',TRUE,'active') RETURNING *`,
+        [data.firstName, data.lastName, data.middleName, data.address, data.city, data.contactNumber, data.sex, data.email, data.age, data.dateOfBirth, passwordHash]
       );
       await client.query('INSERT INTO student_profiles (user_id) VALUES ($1)', [rows[0].id]);
       await logActivity({ userId: rows[0].id, action: 'REGISTRATION', description: 'New student account registered.', ip }, client);

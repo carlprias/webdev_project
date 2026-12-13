@@ -27,7 +27,7 @@ import UserDetailModal from '../components/admin/UserDetailModal';
 import { AuthProvider } from '../contexts/AuthContext';
 import AppRoutes from '../routes/AppRoutes';
 
-const person = (role) => ({ id: 7, firstName: 'Ada', lastName: 'Min', middleName: null, email: 'a@x.com', role, address: 'x', city: 'y', contactNumber: '0917', sex: 'female', gender: 'woman', age: 30 });
+const person = (role) => ({ id: 7, firstName: 'Ada', lastName: 'Min', middleName: null, email: 'a@x.com', role, address: 'x', city: 'y', contactNumber: '0917', sex: 'female', age: 30 });
 const renderAt = (path, role = 'admin') => {
   authService.me.mockResolvedValue({ user: person(role) });
   return render(<MemoryRouter initialEntries={[path]}><AuthProvider><AppRoutes /></AuthProvider></MemoryRouter>);
@@ -111,7 +111,7 @@ describe('admin account information', () => {
       id: 12, firstName: 'Ada', middleName: 'M', lastName: 'Min', email: 'ada@example.com',
       role: 'student', roles: ['student'], accountStatus: 'active', employerStatus: null,
       dateOfBirth: '2000-01-02', address: 'Test Barangay, Test Province', city: 'Test City',
-      contactNumber: '09171234567', sex: 'female', gender: null, age: 26,
+      contactNumber: '09171234567', sex: 'female', age: 26,
     };
     adminService.getUser.mockResolvedValue({ user });
     adminService.updateUser.mockResolvedValue({ message: 'User updated.', user });

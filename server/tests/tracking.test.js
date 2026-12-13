@@ -155,7 +155,7 @@ test('employer: applicant details share recruitment information only', async () 
   assert.equal(a.applicantProfile.workExperience[0].position, 'Assistant');
   assert.equal(a.applicantProfile.certifications[0].name, 'DB Basics');
   const text = JSON.stringify(r.json);
-  for (const secret of ['"age"', '"sex"', '"gender"', '"address"', '"city"', 'password', '1 Test St', 'Testville']) assert.equal(text.includes(secret), false, `employer must not see ${secret}`);
+  for (const secret of ['"age"', '"sex"', '"address"', '"city"', 'password', '1 Test St', 'Testville']) assert.equal(text.includes(secret), false, `employer must not see ${secret}`);
   assert.equal(a.documents.length, 1);
   assert.equal(a.history[0].changedBy.name, 'Fns1 Studs1', 'employers see who acted');
   assert.equal((await get(`/applications/${app.a1}`, 'b')).status, 404);

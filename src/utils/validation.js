@@ -22,7 +22,7 @@ const ageOnDate = (dateOfBirth, today = localToday()) => {
 };
 export const calculateAge = ageOnDate;
 
-export function validateRegistration(f, { requireGender = true } = {}) {
+export function validateRegistration(f) {
   const e = {};
   if (!f.firstName.trim()) e.firstName = 'First name is required.';
   else if (!NAME_RE.test(f.firstName.trim())) e.firstName = 'Enter a valid first name.';
@@ -40,7 +40,6 @@ export function validateRegistration(f, { requireGender = true } = {}) {
   if (!f.contactNumber.trim()) e.contactNumber = 'Contact number is required.';
   else if (!/^\+?[0-9]{7,15}$/.test(phoneDigits(f.contactNumber))) e.contactNumber = 'Enter a valid contact number.';
   if (!f.sex) e.sex = 'Select your sex.';
-  if (requireGender && !f.gender) e.gender = 'Select your gender.';
   if (!f.email.trim()) e.email = 'Email address is required.';
   else if (!EMAIL_RE.test(f.email.trim())) e.email = 'Enter a valid email address.';
   if (!f.dateOfBirth) e.dateOfBirth = 'Date of birth is required.';

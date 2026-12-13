@@ -156,7 +156,11 @@ const resolveStored = (relativePath) => {
 
 const deleteStored = async (relativePath) => {
   if (!relativePath) return;
-  try { await fsp.unlink(resolveStored(relativePath)); } catch { /* already gone */ }
+  try {
+    await fsp.unlink(resolveStored(relativePath));
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
 };
 
 /** Streams a stored file with headers that stop the browser from sniffing or caching it. */
