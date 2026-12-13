@@ -779,9 +779,7 @@ a.stat-card:hover .stat-go, a.stat-card:focus-visible .stat-go { opacity: 1; tra
 .student-list-panel, .student-detail-panel { min-width: 0; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
 .student-list-panel { overflow: hidden; }
 .student-list-scroll { height: 100%; overflow-y: auto; padding: var(--space-4); scrollbar-color: #c9d1df transparent; scrollbar-width: thin; }
-.student-welcome-card { display: flex; align-items: center; min-height: 72px; padding: var(--space-3) var(--space-4); background: linear-gradient(110deg, #eaf4ff, #f7fbff); border: 1px solid #dceafb; border-radius: var(--radius); }
 .student-eyebrow { margin: 0 0 2px; color: var(--royal); font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.student-welcome-card h2 { margin: 0; font-size: 1.45rem; }
 .student-welcome-meta { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .student-welcome-meta span { display: grid; gap: 2px; }
 .student-welcome-meta small { color: var(--muted); font-size: .78rem; }
@@ -1048,7 +1046,6 @@ a.stat-card:hover .stat-go, a.stat-card:focus-visible .stat-go { opacity: 1; tra
   .student-detail-actions { align-self: flex-end; }
   .student-detail-facts { grid-template-columns: 1fr; gap: var(--space-2); }
   .student-detail-facts > div { align-items: center; }
-  .student-welcome-card { flex-direction: column; align-items: flex-start; }
   .student-filter-grid { grid-template-columns: 1fr; }
   .student-sort { max-width: 130px; }
   .user-menu-panel { position: fixed; right: var(--space-3); top: 60px; }

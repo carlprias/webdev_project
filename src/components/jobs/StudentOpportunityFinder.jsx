@@ -5,7 +5,6 @@ import Icon from '../common/Icon';
 import Pagination from '../common/Pagination';
 import { PageLoader } from '../common/Spinner';
 import SaveButton from './SaveButton';
-import { useAuth } from '../../contexts/AuthContext';
 import { jobService } from '../../services/jobService';
 import { fileUrls, studentService } from '../../services/profileService';
 import { parseApiError } from '../../utils/errors';
@@ -136,7 +135,6 @@ function JobDetailPanel({ job, loading, error }) {
 }
 
 export default function StudentOpportunityFinder() {
-  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const [keywords, setKeywords] = useState(params.get('q') || '');
   const [location, setLocation] = useState(params.get('location') || '');
@@ -229,12 +227,6 @@ export default function StudentOpportunityFinder() {
   return (
     <div className="student-opportunity-finder">
       <h1 className="sr-only">Browse opportunities</h1>
-      <section className="student-welcome-card">
-        <div>
-          <h2>Welcome back{user?.firstName ? `, ${user.firstName}` : ''}</h2>
-        </div>
-      </section>
-
       <form className="student-search-bar" role="search" onSubmit={submitSearch}>
         <label className="student-search-field">
           <Icon name="search" size={20} />

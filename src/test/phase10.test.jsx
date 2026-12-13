@@ -349,9 +349,8 @@ describe('navigation, dashboard and public pages', () => {
     studentService.getProfile.mockResolvedValue({ profile: { hasResume: false, skills: [], educationalBackground: [], workExperience: [], certifications: [] } });
     renderAt('/student/opportunities');
 
-    const welcome = await screen.findByRole('heading', { name: 'Welcome back, Ana' });
-    const searchBar = screen.getByRole('search');
-    expect(welcome.closest('.student-welcome-card').compareDocumentPosition(searchBar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const searchBar = await screen.findByRole('search');
+    expect(screen.queryByRole('heading', { name: /Welcome back/i })).not.toBeInTheDocument();
     expect(await screen.findByText('You haven’t uploaded a resume yet')).toBeInTheDocument();
     const firstDetail = await screen.findByRole('article', { name: 'Web Intern details' });
     expect(within(firstDetail).getByRole('heading', { name: 'Web Intern' })).toBeInTheDocument();
