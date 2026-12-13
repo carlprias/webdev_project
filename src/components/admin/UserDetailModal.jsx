@@ -96,7 +96,7 @@ export default function UserDetailModal({ userId, currentUserId, onClose, onChan
                 )}
                 {user.hasLogo && (
                   <figure>
-                    <Avatar src={fileUrls.logo(user.id)} name={user.organizationName || 'Organization'} size={72} square />
+                    <Avatar src={fileUrls.adminUserLogo(user.id)} name={user.organizationName || 'Organization'} size={72} square />
                     <figcaption>Organization logo</figcaption>
                   </figure>
                 )}

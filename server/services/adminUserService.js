@@ -23,7 +23,7 @@ const detailShape = (r) => ({
   sex: r.sex, age: r.age,
   dateOfBirth: r.date_of_birth ? new Date(r.date_of_birth).toISOString().slice(0, 10) : null,
   hasPhoto: !!r.profile_photo,
-  hasLogo: !!r.organization_logo,
+  hasLogo: !!(r.organization_logo || r.application_logo),
 });
 
 async function listUsers(q) {
@@ -58,7 +58,8 @@ async function listUsers(q) {
 
 async function getUser(id) {
   const { rows } = await query(
-    `SELECT u.*, ep.organization_name, sp.profile_photo, ep.organization_logo,
+    `SELECT u.*, COALESCE(ep.organization_name, ea.organization_name) AS organization_name,
+       sp.profile_photo, ep.organization_logo, ea.organization_logo AS application_logo,
        ea.status AS employer_application_status
        FROM users u
        LEFT JOIN employer_profiles ep ON ep.user_id = u.id
@@ -68,6 +69,18 @@ async function getUser(id) {
   );
   if (!rows[0]) throw new HttpError(404, 'User not found.', 'NOT_FOUND');
   return detailShape(rows[0]);
+}
+
+async function getOrganizationLogo(id) {
+  const { rows } = await query(
+    `SELECT COALESCE(ep.organization_logo, ea.organization_logo) AS organization_logo
+       FROM users u
+       LEFT JOIN employer_profiles ep ON ep.user_id = u.id
+       LEFT JOIN employer_applications ea ON ea.user_id = u.id
+       WHERE u.id = $1`, [id]
+  );
+  if (!rows[0]?.organization_logo) throw new HttpError(404, 'File not found.', 'NOT_FOUND');
+  return rows[0].organization_logo;
 }
 
 const revokeSessions = (userId, db = { query }) =>
@@ -180,4 +193,4 @@ async function setRole(actor, id, role, organizationName, ip) {
   return getUser(id);
 }
 
-module.exports = { listUsers, getUser, createAccount, updateUser, setStatus, setRole, deleteUser };
+module.exports = { listUsers, getUser, getOrganizationLogo, createAccount, updateUser, setStatus, setRole, deleteUser };

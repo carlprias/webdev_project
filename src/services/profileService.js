@@ -58,4 +58,5 @@ export const fileUrls = {
   applicationDocument: (applicationId, docId, view = false) => `${API}/applications/${applicationId}/documents/${docId}${view ? '?view=1' : ''}`,
   libraryDocument: (id, view = false) => `${API}/students/documents/${id}/download${view ? '?view=1' : ''}`,
   logo: (userId, v = '') => `${API}/files/logo/${userId}${v ? `?v=${v}` : ''}`,
+  adminUserLogo: (userId) => `${API}/admin/users/${userId}/logo`,
 };

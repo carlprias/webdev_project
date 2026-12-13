@@ -7,6 +7,7 @@ const { authenticate, authorize } = require('../middleware/auth');
 router.use(authenticate, authorize('admin'));
 router.get('/users', c.list);
 router.post('/users', c.create);
+router.get('/users/:id/logo', c.logo);
 router.get('/users/:id', c.get);
 router.put('/users/:id', c.update);
 router.patch('/users/:id/status', c.setStatus);

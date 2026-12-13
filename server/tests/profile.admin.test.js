@@ -147,6 +147,24 @@ test('employer organization profile and logo', async () => {
   assert.equal(logo.status, 201);
   const adminUser = await srv.api(`/admin/users/${ids.emp}`, { method: 'GET', cookies: jar.adm });
   assert.equal(adminUser.json.user.hasLogo, true);
+  const adminLogo = await srv.api(`/admin/users/${ids.emp}/logo`, { method: 'GET', cookies: jar.adm });
+  assert.equal(adminLogo.status, 200);
+  assert.equal(adminLogo.headers.get('content-type'), 'image/png');
+
+  const organizationLogo = (await query('SELECT organization_logo FROM employer_profiles WHERE user_id = $1', [ids.emp])).rows[0].organization_logo;
+  await query(
+    `INSERT INTO employer_applications
+      (user_id, organization_name, contact_person, business_email, business_phone, organization_address, industry, organization_description, organization_logo, status)
+     VALUES ($1, 'Pending Organization', 'Test Contact', 'pending@test.example', '09171234567', 'Test address', 'Technology', 'Test description', $2, 'pending')`,
+    [ids.s1, organizationLogo]
+  );
+  const applicantDetail = await srv.api(`/admin/users/${ids.s1}`, { method: 'GET', cookies: jar.adm });
+  assert.equal(applicantDetail.json.user.organizationName, 'Pending Organization');
+  assert.equal(applicantDetail.json.user.hasLogo, true);
+  const pendingLogo = await srv.api(`/admin/users/${ids.s1}/logo`, { method: 'GET', cookies: jar.adm });
+  assert.equal(pendingLogo.status, 200, 'admins can view a logo uploaded with a pending employer application');
+  assert.equal((await srv.api(`/admin/users/${ids.s1}/logo`, { method: 'GET', cookies: jar.s1 })).status, 403);
+  assert.equal((await srv.api(`/files/logo/${ids.s1}`, { method: 'GET' })).status, 404, 'pending application logos are not exposed through the public logo endpoint');
   const view = await srv.api(`/files/logo/${ids.emp}`, { method: 'GET', cookies: jar.s2 });
   assert.equal(view.status, 200, 'signed-in students can see a logo');
   assert.equal(view.headers.get('content-type'), 'image/png');

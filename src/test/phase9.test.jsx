@@ -122,7 +122,7 @@ describe('admin account information', () => {
     await screen.findByRole('heading', { name: 'Edit information' });
     expect(screen.getByText('Student', { selector: '.badge-role' })).toHaveClass('badge-role-student');
     expect(screen.getByRole('img', { name: 'Ada Min' })).toHaveAttribute('src', '/api/files/photo/12');
-    expect(screen.getByRole('img', { name: 'Ada Studio' })).toHaveAttribute('src', '/api/files/logo/12');
+    expect(screen.getByRole('img', { name: 'Ada Studio' })).toHaveAttribute('src', '/api/admin/users/12/logo');
     await waitFor(() => {
       expect(screen.getByLabelText('Province')).toHaveValue('P1');
       expect(screen.getByLabelText('City/Municipality')).toHaveValue('C1');
